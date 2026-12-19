@@ -22,3 +22,4 @@ export {
   putValuation,
 } from './repositories';
 export { ensureSeeded, type SeedDeps } from './seed';
+export { exportAll, replaceAll } from './backup';

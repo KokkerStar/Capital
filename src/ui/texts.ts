@@ -1,4 +1,4 @@
-import type { AmountParseError, ValidationCode } from '../domain';
+import type { AmountParseError, BackupIssue, ValidationCode } from '../domain';
 
 export const DEFAULT_CLASS_COLOR = '#64748b';
 
@@ -13,6 +13,20 @@ export const texts = {
   navLabel: 'Widoki',
   navDashboard: 'Pulpit',
   navClasses: 'Klasy i pozycje',
+  navBackup: 'Kopia zapasowa',
+
+  backupTitle: 'Kopia zapasowa',
+  backupDescription:
+    'Kopia to plik JSON z wszystkimi Twoimi danymi. Zostaje na Twoim urządzeniu; aplikacja nigdzie go nie wysyła.',
+  exportSectionTitle: 'Eksport',
+  downloadBackupButton: 'Pobierz kopię',
+  importSectionTitle: 'Import',
+  importFileLabel: 'Wczytaj kopię z pliku',
+  importErrorTitle: 'Nie można wczytać tego pliku. Dane nie zostały zmienione.',
+  fileTooLargeError: 'Plik jest za duży (maks. 10 MB).',
+  replaceDataButton: 'Zastąp dane',
+  downloadCurrentFirstButton: 'Najpierw pobierz obecne dane',
+  importSuccess: 'Dane przywrócone z kopii.',
 
   dashboardTitle: 'Pulpit',
   netCapitalLabel: 'Kapitał netto',
@@ -151,4 +165,48 @@ export function lastValuationText(formattedDate: string): string {
 
 export function unvaluedHoldingsText(names: readonly string[]): string {
   return `Bez wyceny: ${names.join(', ')}`;
+}
+
+export function backupDownloadedText(fileName: string): string {
+  return `Pobrano plik ${fileName}.`;
+}
+
+export function backupIssueMessage(issue: BackupIssue): string {
+  switch (issue.code) {
+    case 'invalidJson':
+      return 'Plik nie jest poprawnym plikiem JSON.';
+    case 'notCapitalBackup':
+      return 'To nie jest kopia zapasowa Capital.';
+    case 'newerSchema':
+      return 'Kopia pochodzi z nowszej wersji aplikacji. Odśwież aplikację i spróbuj ponownie.';
+    case 'unsupportedSchema':
+      return 'Nieobsługiwana wersja kopii.';
+    case 'invalidField':
+      return `Błędna wartość: ${issue.path}`;
+    case 'duplicateId':
+      return `Powtórzony identyfikator: ${issue.path}`;
+    case 'missingReference':
+      return `Brak powiązanego rekordu: ${issue.path}`;
+    case 'unsupportedCurrency':
+      return `Nieobsługiwana waluta: ${issue.path}`;
+  }
+}
+
+export function backupMoreIssuesText(count: number): string {
+  return `…i jeszcze ${count} problemów`;
+}
+
+export function backupPreviewSummary(
+  formattedDate: string,
+  counts: { assetClasses: number; holdings: number; valuations: number },
+): string {
+  return `Kopia z dnia ${formattedDate}: ${counts.assetClasses} klas, ${counts.holdings} pozycji, ${counts.valuations} wycen.`;
+}
+
+export function backupPreviewWarning(counts: {
+  assetClasses: number;
+  holdings: number;
+  valuations: number;
+}): string {
+  return `Wczytanie zastąpi wszystkie obecne dane (${counts.assetClasses} klas, ${counts.holdings} pozycji, ${counts.valuations} wycen).`;
 }

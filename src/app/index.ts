@@ -15,5 +15,6 @@ export {
   type AppDeps,
   type CapitalService,
   type CommandResult,
+  type ImportPreview,
   type ValuationDraft,
 } from './capitalService';

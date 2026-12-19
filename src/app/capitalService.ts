@@ -1,15 +1,21 @@
 import {
   BASE_CURRENCY,
+  backupFileName,
   compareIsoDate,
+  countBackup,
   err,
   isIsoDate,
   ok,
+  parseBackup,
+  serializeBackup,
   validateAssetClass,
   validateHolding,
   validateValuation,
   type AppSettings,
   type AssetClass,
   type AssetClassInput,
+  type BackupFile,
+  type BackupIssue,
   type Holding,
   type HoldingInput,
   type IsoDate,
@@ -20,6 +26,7 @@ import {
 } from '../domain';
 import {
   deleteValuation,
+  exportAll,
   getAssetClass,
   getHolding,
   getSettings,
@@ -29,6 +36,7 @@ import {
   putAssetClass,
   putHolding,
   putValuation,
+  replaceAll,
   type CapitalDatabase,
 } from '../storage';
 
@@ -41,6 +49,12 @@ export interface AppDeps {
 export type ValuationDraft = { date: IsoDate; amountMinor: number };
 
 export type CommandResult<T> = Result<T, ValidationIssue[]>;
+
+export interface ImportPreview {
+  file: BackupFile;
+  incoming: { assetClasses: number; holdings: number; valuations: number };
+  current: { assetClasses: number; holdings: number; valuations: number };
+}
 
 export interface CapitalService {
   listAssetClasses(opts?: { includeArchived?: boolean }): Promise<AssetClass[]>;
@@ -59,6 +73,10 @@ export interface CapitalService {
   deleteValuation(id: string): Promise<void>;
 
   getSettings(): Promise<AppSettings>;
+
+  exportBackup(): Promise<{ fileName: string; json: string }>;
+  previewImport(text: string): Promise<Result<ImportPreview, BackupIssue[]>>;
+  importBackup(file: BackupFile): Promise<void>;
 }
 
 export class NotFoundError extends Error {
@@ -359,6 +377,30 @@ export function createCapitalService(db: CapitalDatabase, deps?: Partial<AppDeps
         throw new NotFoundError('AppSettings record not found');
       }
       return settings;
+    },
+
+    async exportBackup() {
+      const data = await exportAll(db);
+      const json = serializeBackup(data, resolvedDeps.now());
+      const fileName = backupFileName(resolvedDeps.today());
+      return { fileName, json };
+    },
+
+    async previewImport(text) {
+      const parsed = parseBackup(text);
+      if (!parsed.ok) {
+        return parsed;
+      }
+      const currentData = await exportAll(db);
+      return ok({
+        file: parsed.value,
+        incoming: countBackup(parsed.value.data),
+        current: countBackup(currentData),
+      });
+    },
+
+    async importBackup(file) {
+      await replaceAll(db, file.data);
     },
   };
 }
