@@ -1,10 +1,11 @@
 import { useState, type JSX } from 'react';
 import { CapitalProvider, useAppStatus } from '../app';
+import { BackupScreen } from './BackupScreen';
 import { ClassesScreen } from './ClassesScreen';
 import { DashboardScreen } from './DashboardScreen';
 import { texts } from './texts';
 
-type AppView = 'dashboard' | 'classes';
+type AppView = 'dashboard' | 'classes' | 'backup';
 
 function AppContent(): JSX.Element {
   const status = useAppStatus();
@@ -32,6 +33,14 @@ function AppContent(): JSX.Element {
         >
           {texts.navClasses}
         </button>
+        <button
+          type="button"
+          className={`nav-btn${view === 'backup' ? ' nav-btn-active' : ''}`}
+          aria-current={view === 'backup' ? 'page' : undefined}
+          onClick={() => setView('backup')}
+        >
+          {texts.navBackup}
+        </button>
       </nav>
       {status.state === 'loading' ? (
         <p className="status-message" role="status">
@@ -54,6 +63,7 @@ function AppContent(): JSX.Element {
           <ClassesScreen />
         </section>
       ) : null}
+      {status.state === 'ready' && view === 'backup' ? <BackupScreen /> : null}
     </main>
   );
 }

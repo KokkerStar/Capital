@@ -39,5 +39,10 @@ describe('App', () => {
 
     await user.click(screen.getByRole('button', { name: texts.navClasses }));
     expect(await screen.findByRole('heading', { name: 'Akcje' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: texts.navBackup }));
+    expect(
+      await screen.findByRole('heading', { level: 2, name: texts.backupTitle }),
+    ).toBeInTheDocument();
   });
 });

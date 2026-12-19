@@ -1,0 +1,187 @@
+import 'fake-indexeddb/auto';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, serializeBackup } from '../domain';
+import { makeSyntheticBackupData } from '../domain/backup/test-fixtures';
+import { App } from './App';
+import { texts } from './texts';
+
+function deleteDb(name: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.deleteDatabase(name);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => resolve();
+  });
+}
+
+function localToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+describe('BackupScreen (via App)', () => {
+  const createdDbs: string[] = [];
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    cleanup();
+    while (createdDbs.length > 0) {
+      const name = createdDbs.pop()!;
+      await deleteDb(name);
+    }
+  });
+
+  async function renderBackupScreen() {
+    const user = userEvent.setup();
+    const dbName = `capital-test-${crypto.randomUUID()}`;
+    createdDbs.push(dbName);
+
+    render(<App dbName={dbName} />);
+    await screen.findByRole('heading', { level: 2, name: texts.dashboardTitle });
+    await user.click(screen.getByRole('button', { name: texts.navBackup }));
+    await screen.findByRole('heading', { level: 2, name: texts.backupTitle });
+    return { user, dbName };
+  }
+
+  it('downloads backup file with today filename and shows status message', async () => {
+    const { user } = await renderBackupScreen();
+    const expectedName = `capital-backup-${localToday()}.json`;
+
+    const createObjectURLSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-url');
+    const revokeObjectURLSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    let clickedDownload = '';
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        clickedDownload = this.download;
+      });
+
+    await user.click(screen.getByRole('button', { name: texts.downloadBackupButton }));
+
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent(`Pobrano plik ${expectedName}.`);
+    expect(createObjectURLSpy).toHaveBeenCalledTimes(1);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(clickedDownload).toBe(expectedName);
+    expect(revokeObjectURLSpy).toHaveBeenCalledWith('blob:mock-url');
+  });
+
+  it('shows preview with counts after uploading valid file without changing data until confirmed', async () => {
+    const { user } = await renderBackupScreen();
+    const synthetic = makeSyntheticBackupData();
+    const json = serializeBackup(synthetic, '2026-12-20T10:00:00.000Z');
+    const file = new File([json], 'kopia.json', { type: 'application/json' });
+
+    const input = screen.getByLabelText(texts.importFileLabel);
+    await user.upload(input, file);
+
+    expect(
+      await screen.findByText(/Kopia z dnia 20\.12\.2026: 2 klas, 3 pozycji, 4 wycen\./),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Wczytanie zastąpi wszystkie obecne dane \(4 klas, 0 pozycji, 0 wycen\)\./),
+    ).toBeInTheDocument();
+
+    // Dane w aplikacji nie zostały jeszcze zmienione
+    await user.click(screen.getByRole('button', { name: texts.navClasses }));
+    expect(await screen.findByRole('heading', { name: 'Akcje' })).toBeInTheDocument();
+    expect(screen.queryByText('Fundusz A')).not.toBeInTheDocument();
+  });
+
+  it('replaces data on confirm and shows restored holdings in Klasy i pozycje', async () => {
+    const { user } = await renderBackupScreen();
+    const synthetic = makeSyntheticBackupData();
+    const json = serializeBackup(synthetic, '2026-12-20T10:00:00.000Z');
+    const file = new File([json], 'kopia.json', { type: 'application/json' });
+
+    await user.upload(screen.getByLabelText(texts.importFileLabel), file);
+    await screen.findByRole('button', { name: texts.replaceDataButton });
+    await user.click(screen.getByRole('button', { name: texts.replaceDataButton }));
+
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent(texts.importSuccess);
+
+    await user.click(screen.getByRole('button', { name: texts.navClasses }));
+    expect(await screen.findByRole('heading', { name: 'Klasa A' })).toBeInTheDocument();
+    expect(screen.getByText('Fundusz A')).toBeInTheDocument();
+    expect(screen.getByText('Lokata B')).toBeInTheDocument();
+  });
+
+  it('cancels preview without changing data and hides preview', async () => {
+    const { user } = await renderBackupScreen();
+    const synthetic = makeSyntheticBackupData();
+    const json = serializeBackup(synthetic, '2026-12-20T10:00:00.000Z');
+    const file = new File([json], 'kopia.json', { type: 'application/json' });
+
+    await user.upload(screen.getByLabelText(texts.importFileLabel), file);
+    const cancelBtn = await screen.findByRole('button', { name: texts.cancelButton });
+    await user.click(cancelBtn);
+
+    expect(screen.queryByRole('button', { name: texts.replaceDataButton })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: texts.navClasses }));
+    expect(await screen.findByRole('heading', { name: 'Akcje' })).toBeInTheDocument();
+    expect(screen.queryByText('Fundusz A')).not.toBeInTheDocument();
+  });
+
+  it('shows alert for invalid JSON file', async () => {
+    const { user } = await renderBackupScreen();
+    const file = new File(['nie json'], 'zepsuty.json', { type: 'application/json' });
+
+    await user.upload(screen.getByLabelText(texts.importFileLabel), file);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(texts.importErrorTitle);
+    expect(alert).toHaveTextContent('Plik nie jest poprawnym plikiem JSON.');
+  });
+
+  it('caps error list at 10 items and shows remaining count for 12 invalid amounts', async () => {
+    const { user } = await renderBackupScreen();
+    const base = makeSyntheticBackupData();
+    const valuations = Array.from({ length: 12 }, (_, idx) => ({
+      id: `val-${idx}`,
+      holdingId: 'holding-1',
+      date: '2026-02-01',
+      amountMinor: 10.5,
+      currency: 'PLN',
+      createdAt: '2026-02-01T10:00:00.000Z',
+      updatedAt: '2026-02-01T10:00:00.000Z',
+    }));
+    const raw = {
+      format: BACKUP_FORMAT,
+      schemaVersion: BACKUP_SCHEMA_VERSION,
+      exportedAt: '2026-12-20T10:00:00.000Z',
+      data: {
+        ...base,
+        valuations,
+      },
+    };
+    const file = new File([JSON.stringify(raw)], 'many-errors.json', {
+      type: 'application/json',
+    });
+
+    await user.upload(screen.getByLabelText(texts.importFileLabel), file);
+
+    const alert = await screen.findByRole('alert');
+    const items = within(alert).getAllByRole('listitem');
+    expect(items).toHaveLength(10);
+    expect(alert).toHaveTextContent('…i jeszcze 2 problemów');
+  });
+
+  it('rejects files larger than 10 MB without reading file text', async () => {
+    const { user } = await renderBackupScreen();
+    const file = new File(['{}'], 'huge.json', { type: 'application/json' });
+    Object.defineProperty(file, 'size', { value: 10 * 1024 * 1024 + 1 });
+    const textSpy = vi.spyOn(file, 'text');
+
+    await user.upload(screen.getByLabelText(texts.importFileLabel), file);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(texts.importErrorTitle);
+    expect(alert).toHaveTextContent('Plik jest za duży (maks. 10 MB).');
+    expect(textSpy).not.toHaveBeenCalled();
+  });
+});
