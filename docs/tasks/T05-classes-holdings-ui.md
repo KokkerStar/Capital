@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-19 · plan: [`T05-classes-holdings-ui.plan.md`](T05-classes-holdings-ui.plan.md)
+`done` · zmergowane na `main` 2026-12-19 (PR #12, merge `e335474`) · plan: [`T05-classes-holdings-ui.plan.md`](T05-classes-holdings-ui.plan.md)
 
 ## Cel
 
