@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-19 · bez osobnego planu (mała liczba plików, oczywista kolejność)
+`done` · zmergowane na `main` 2026-12-19 (PR #5, merge `bc93120`) · deploy zielony, aplikacja pod https://kokkerstar.github.io/Capital/
 
 ## Cel
 
