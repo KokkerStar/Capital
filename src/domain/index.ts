@@ -12,6 +12,7 @@ export {
 } from './shared/money';
 export { compareIsoDate, isIsoDate, type IsoDate } from './shared/dates';
 export { apportion } from './shared/apportion';
+export { DEFAULT_LOCALE, type AppSettings } from './shared/settings';
 
 export type { AssetClass, Holding, Valuation } from './capital/types';
 export { DEFAULT_ASSET_CLASSES } from './capital/defaults';
