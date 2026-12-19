@@ -1,0 +1,14 @@
+# Dane użytkownika (referencyjne arkusze i eksporty) nigdy nie trafiają do repo
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+!tests/fixtures/**/*.csv
+capital-backup-*.json
+
+# Node / Vite
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
