@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · czeka na akceptację Człowieka (razem z decyzją D13 w [`PLAN.md`](../../PLAN.md) §8)
+`approved` · zaakceptowane przez Człowieka 2026-12-20 (razem z D13) · plan: [`T09-mvp-hardening.plan.md`](T09-mvp-hardening.plan.md)
 
 ## Cel
 
@@ -10,7 +10,7 @@ Etap 1 jest gotowy do codziennego używania. Każdy błąd zapisu i odczytu koń
 
 ## Kontekst
 
-- [`PLAN.md`](../../PLAN.md): §6 (brak IndexedDB, utrata danych, `navigator.storage.persist()`), §7 T09, §8 D7, D10, **D13 (proponowana w tym PR)**.
+- [`PLAN.md`](../../PLAN.md): §6 (brak IndexedDB, utrata danych, `navigator.storage.persist()`), §7 T09, §8 D7, D10, **D13**.
 - Zebrane uwagi z review, które zamyka to zadanie:
 
 | Źródło | Uwaga | Punkt niżej |
@@ -120,7 +120,7 @@ src/ui/DashboardScreen.tsx        + DashboardScreen.test.tsx (A3, B2, B3)
 src/ui/AllocationChart.tsx                                 (B2: default export)
 src/ui/BackupScreen.tsx           + BackupScreen.test.tsx  (C2, C3, D1)
 src/ui/texts.ts  src/ui/styles.css
-package.json  CHANGELOG.md  README.md                       (E)
+package.json  package-lock.json  CHANGELOG.md  README.md    (E)
 ```
 
 ## Ograniczenia
