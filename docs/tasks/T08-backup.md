@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-19 (razem z D12) · plan: [`T08-backup.plan.md`](T08-backup.plan.md)
+`done` · zmergowane na `main` 2026-12-19 (PR #18, merge `db2ce9a`) · plan: [`T08-backup.plan.md`](T08-backup.plan.md)
 
 ## Cel
 
