@@ -8,6 +8,7 @@ export type ValidationCode =
   | 'tooLong'
   | 'invalidColor'
   | 'invalidDate'
+  | 'futureDate'
   | 'invalidAmount'
   | 'invalidCurrency'
   | 'currencyMismatch';

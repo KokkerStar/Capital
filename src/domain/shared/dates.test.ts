@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareIsoDate, isIsoDate } from './dates';
+import { compareIsoDate, formatIsoDate, isIsoDate } from './dates';
 
 describe('dates', () => {
   describe('isIsoDate', () => {
@@ -26,6 +26,19 @@ describe('dates', () => {
       expect(compareIsoDate('2026-01-02', '2026-01-10')).toBeLessThan(0);
       expect(compareIsoDate('2026-01-10', '2026-01-02')).toBeGreaterThan(0);
       expect(compareIsoDate('2026-01-10', '2026-01-10')).toBe(0);
+    });
+  });
+
+  describe('formatIsoDate', () => {
+    it('formats valid ISO dates in pl-PL locale by default', () => {
+      expect(formatIsoDate('2026-12-19')).toBe('19.12.2026');
+      expect(formatIsoDate('2026-01-05')).toBe('05.01.2026');
+    });
+
+    it('throws RangeError for invalid ISO date strings', () => {
+      expect(() => formatIsoDate('2026-02-29')).toThrow(RangeError);
+      expect(() => formatIsoDate('invalid')).toThrow(RangeError);
+      expect(() => formatIsoDate('')).toThrow(RangeError);
     });
   });
 });

@@ -36,3 +36,15 @@ export function compareIsoDate(a: IsoDate, b: IsoDate): number {
   }
   return 0;
 }
+
+export function formatIsoDate(date: IsoDate, locale = 'pl-PL'): string {
+  if (!isIsoDate(date)) {
+    throw new RangeError(`Invalid ISO date: ${date}`);
+  }
+  return new Intl.DateTimeFormat(locale, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${date}T00:00:00Z`));
+}

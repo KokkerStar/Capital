@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASE_CURRENCY,
+  formatAmountInput,
   formatMoney,
   isAmountMinor,
   isCurrencyCode,
@@ -89,6 +90,29 @@ describe('money', () => {
     it('returns outOfRange when value exceeds safe integer range', () => {
       expect(parseAmountInput('99999999999999999999')).toEqual(err('outOfRange'));
       expect(parseAmountInput('-99999999999999999999')).toEqual(err('outOfRange'));
+    });
+  });
+
+  describe('formatAmountInput', () => {
+    it('formats minor integer amounts for form input without thousands separators', () => {
+      expect(formatAmountInput(123456)).toBe('1234,56');
+      expect(formatAmountInput(-5)).toBe('-0,05');
+      expect(formatAmountInput(0)).toBe('0,00');
+      expect(formatAmountInput(-0)).toBe('0,00');
+      expect(formatAmountInput(100)).toBe('1,00');
+    });
+
+    it('round-trips with parseAmountInput for representative values', () => {
+      for (const value of [0, 1, -1, 99, 123456, -987654321]) {
+        expect(parseAmountInput(formatAmountInput(value))).toEqual(ok(value));
+      }
+    });
+
+    it('throws RangeError for non-safe integer inputs', () => {
+      expect(() => formatAmountInput(1.5)).toThrow(RangeError);
+      expect(() => formatAmountInput(Number.NaN)).toThrow(RangeError);
+      expect(() => formatAmountInput(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+      expect(() => formatAmountInput(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
     });
   });
 

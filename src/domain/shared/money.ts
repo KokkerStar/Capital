@@ -88,6 +88,17 @@ export function parseAmountInput(input: string): Result<number, AmountParseError
   return ok(result === 0 ? 0 : result);
 }
 
+export function formatAmountInput(amountMinor: number): string {
+  if (!Number.isSafeInteger(amountMinor)) {
+    throw new RangeError(`Value is not a safe integer: ${amountMinor}`);
+  }
+  const negative = amountMinor < 0;
+  const abs = Math.abs(amountMinor);
+  const intPart = Math.trunc(abs / 100);
+  const fracPart = abs % 100;
+  return `${negative ? '-' : ''}${intPart},${String(fracPart).padStart(2, '0')}`;
+}
+
 export function formatMoney(amountMinor: number, currency: CurrencyCode, locale = 'pl-PL'): string {
   const normalizedMinor = amountMinor === 0 ? 0 : amountMinor;
   return new Intl.NumberFormat(locale, {
