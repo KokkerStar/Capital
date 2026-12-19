@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · czeka na akceptację Człowieka (razem z decyzją D11 w [`PLAN.md`](../../PLAN.md) §8)
+`approved` · zaakceptowane przez Człowieka 2026-12-19 (razem z D11) · plan: [`T07-dashboard.plan.md`](T07-dashboard.plan.md)
 
 ## Cel
 
@@ -10,7 +10,7 @@ Po otwarciu aplikacji użytkownik widzi pulpit: łączną wartość kapitału ne
 
 ## Kontekst
 
-- [`PLAN.md`](../../PLAN.md): §6 (pusty portfel, wyceny ujemne, pozycje bez wyceny, suma udziałów 100%), §8 D1 (PLN), D2 (klasy ↔ pozycje), D4 (Recharts), D6, D7, **D11 (podstawa udziałów; proponowana w tym PR)**.
+- [`PLAN.md`](../../PLAN.md): §6 (pusty portfel, wyceny ujemne, pozycje bez wyceny, suma udziałów 100%), §8 D1 (PLN), D2 (klasy ↔ pozycje), D4 (Recharts), D6, D7, **D11 (podstawa udziałów)**.
 - Na `main`: `buildPortfolioSnapshot` i `latestValuation` (`src/domain/capital/portfolio.ts`, T03), `apportion` (T03), `getSettings` w storage (T04), `CapitalService` + hooki z `version` (T05/T06), `formatMoney`, `formatIsoDate` (T06).
 - Uwagi z review, które dotyczą tego zadania:
   - T03: udziały klas liczone od wartości netto klasy, a udziały pozycji od sumy dodatnich pozycji. Przy wycenach ujemnych te podstawy się rozjeżdżają (np. +10 i −20 w jedynej klasie dają udziały klas 0%). Rozwiązuje to D11 i zmiana w domenie niżej.
