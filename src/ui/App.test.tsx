@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { texts } from './texts';
@@ -24,17 +24,13 @@ describe('App', () => {
     }
   });
 
-  it('renders app title and finishes loading', async () => {
+  it('renders app title and loads default asset classes', async () => {
     const dbName = `capital-test-${crypto.randomUUID()}`;
     createdDbs.push(dbName);
 
     render(<App dbName={dbName} />);
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(texts.appTitle);
-    expect(screen.getByText(texts.loading)).toBeInTheDocument();
-
-    await waitFor(() => {
-      expect(screen.queryByText(texts.loading)).not.toBeInTheDocument();
-    });
+    expect(await screen.findByRole('heading', { name: 'Akcje' })).toBeInTheDocument();
   });
 });
