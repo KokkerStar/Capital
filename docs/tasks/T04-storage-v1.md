@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-19 · bez osobnego planu: przypadki testowe są w tej specyfikacji.
+`done` · zmergowane na `main` 2026-12-19 (PR #10, merge `c608976`) · bez osobnego planu
 
 ## Cel
 
