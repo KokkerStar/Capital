@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · czeka na akceptację Człowieka · bez osobnego planu (mała liczba plików, oczywista kolejność)
+`approved` · zaakceptowane przez Człowieka 2026-12-19 · bez osobnego planu (mała liczba plików, oczywista kolejność)
 
 ## Cel
 
@@ -10,7 +10,7 @@ Aplikacja z `main` jest automatycznie publikowana pod `https://kokkerstar.github
 
 ## Kontekst
 
-- [`PLAN.md`](../../PLAN.md) — sekcja 2 (Stack: `vite-plugin-pwa`, GitHub Pages, base `/Capital/`), sekcja 8 (D5, proponowana D10).
+- [`PLAN.md`](../../PLAN.md) — sekcja 2 (Stack: `vite-plugin-pwa`, GitHub Pages, base `/Capital/`), sekcja 8 (D5, D10).
 - [`T01-scaffold.md`](T01-scaffold.md) — skrypty `package.json`, `ci.yml`, `base: '/Capital/'` w `vite.config.ts` są już na `main`.
 - `vite-plugin-pwa` 2.0.0 ma w peer deps `vite ^8` i `@vite-pwa/assets-generator ^1 || ^2` (stan 2026-12-19).
 - Aplikacja nie ma jeszcze routera ani danych; precache obejmuje tylko statyczny build.

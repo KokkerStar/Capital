@@ -185,4 +185,4 @@ Format: `D<n> · data · decyzja · uzasadnienie · status`. Status `zatwierdzon
 | D7 | Język UI: **polski**, bez i18n na start (teksty w jednym module, żeby i18n dało się dodać później) | zatwierdzona (2026-12-19) |
 | D8 | Biblioteka do XLSX w Etapie 3 | odłożona do T18 |
 | D9 | Domyślne 4 klasy: można zmieniać nazwę, kolor i kolejność oraz archiwizować; nie są specjalne w modelu | zatwierdzona (2026-12-19) |
-| D10 | Aktualizacja PWA: `registerType: 'autoUpdate'` (nowa wersja aktywuje się sama po przeładowaniu); do ponownej oceny w T09, gdy pojawią się formularze z niezapisanymi danymi | proponowana (T02, 2026-12-19) |
+| D10 | Aktualizacja PWA: `registerType: 'autoUpdate'` (nowa wersja aktywuje się sama po przeładowaniu); do ponownej oceny w T09, gdy pojawią się formularze z niezapisanymi danymi | zatwierdzona (2026-12-19) |
