@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { texts } from './texts';
@@ -24,13 +25,19 @@ describe('App', () => {
     }
   });
 
-  it('renders app title and loads default asset classes', async () => {
+  it('renders app title, defaults to Pulpit, and loads default asset classes in Klasy i pozycje', async () => {
+    const user = userEvent.setup();
     const dbName = `capital-test-${crypto.randomUUID()}`;
     createdDbs.push(dbName);
 
     render(<App dbName={dbName} />);
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(texts.appTitle);
+    expect(
+      await screen.findByRole('heading', { level: 2, name: texts.dashboardTitle }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: texts.navClasses }));
     expect(await screen.findByRole('heading', { name: 'Akcje' })).toBeInTheDocument();
   });
 });

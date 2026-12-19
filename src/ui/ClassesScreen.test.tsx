@@ -31,8 +31,18 @@ describe('ClassesScreen', () => {
     }
   });
 
+  async function renderClassesView(
+    user: ReturnType<typeof userEvent.setup>,
+    dbName: string,
+  ): Promise<ReturnType<typeof render>> {
+    const view = render(<App dbName={dbName} />);
+    await user.click(screen.getByRole('button', { name: texts.navClasses }));
+    return view;
+  }
+
   it('renders 4 default asset classes on start', async () => {
-    render(<App dbName={nextDbName()} />);
+    const user = userEvent.setup();
+    await renderClassesView(user, nextDbName());
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Akcje' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Obligacje' })).toBeInTheDocument();
@@ -42,7 +52,7 @@ describe('ClassesScreen', () => {
 
   it('adds a new asset class, clears input, and returns focus to name field', async () => {
     const user = userEvent.setup();
-    render(<App dbName={nextDbName()} />);
+    await renderClassesView(user, nextDbName());
     await screen.findByRole('heading', { level: 2, name: 'Akcje' });
 
     const nameInput = screen.getByLabelText(texts.classNameLabel);
@@ -56,7 +66,7 @@ describe('ClassesScreen', () => {
 
   it('shows validation error linked with aria-describedby when adding class with empty name', async () => {
     const user = userEvent.setup();
-    render(<App dbName={nextDbName()} />);
+    await renderClassesView(user, nextDbName());
     await screen.findByRole('heading', { level: 2, name: 'Akcje' });
 
     await user.click(screen.getByRole('button', { name: texts.addClassButton }));
@@ -69,12 +79,12 @@ describe('ClassesScreen', () => {
     const errorEl = document.getElementById(describedBy!);
     expect(errorEl).toHaveTextContent(texts.validation.required);
 
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(4);
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(5);
   });
 
   it('edits an asset class inline and saves the new name', async () => {
     const user = userEvent.setup();
-    render(<App dbName={nextDbName()} />);
+    await renderClassesView(user, nextDbName());
     await screen.findByRole('heading', { level: 2, name: 'Krypto' });
 
     await user.click(screen.getByRole('button', { name: 'Edytuj klasę Krypto' }));
@@ -93,7 +103,7 @@ describe('ClassesScreen', () => {
 
   it('cancels inline class edit on Escape and returns focus to the edit button', async () => {
     const user = userEvent.setup();
-    render(<App dbName={nextDbName()} />);
+    await renderClassesView(user, nextDbName());
     await screen.findByRole('heading', { level: 2, name: 'Krypto' });
 
     await user.click(screen.getByRole('button', { name: 'Edytuj klasę Krypto' }));
@@ -111,7 +121,7 @@ describe('ClassesScreen', () => {
 
   it('adds, edits, archives, and restores a holding inside Gotówka', async () => {
     const user = userEvent.setup();
-    render(<App dbName={nextDbName()} />);
+    await renderClassesView(user, nextDbName());
     await screen.findByRole('heading', { level: 2, name: 'Gotówka' });
 
     const cashSection = screen.getByRole('region', { name: 'Gotówka' });
@@ -155,7 +165,7 @@ describe('ClassesScreen', () => {
 
   it('archives an asset class, reveals it in archived section, and restores it', async () => {
     const user = userEvent.setup();
-    render(<App dbName={nextDbName()} />);
+    await renderClassesView(user, nextDbName());
     await screen.findByRole('heading', { level: 2, name: 'Akcje' });
 
     await user.click(screen.getByRole('button', { name: 'Archiwizuj klasę Akcje' }));
@@ -178,7 +188,7 @@ describe('ClassesScreen', () => {
     const user = userEvent.setup();
     const dbName = nextDbName();
 
-    const firstRender = render(<App dbName={dbName} />);
+    const firstRender = await renderClassesView(user, dbName);
     await screen.findByRole('heading', { level: 2, name: 'Gotówka' });
 
     await user.type(screen.getByLabelText(texts.classNameLabel), 'Surowce');
@@ -195,7 +205,7 @@ describe('ClassesScreen', () => {
 
     firstRender.unmount();
 
-    render(<App dbName={dbName} />);
+    await renderClassesView(user, dbName);
     expect(await screen.findByRole('heading', { level: 2, name: 'Surowce' })).toBeInTheDocument();
     const remountedCash = screen.getByRole('region', { name: 'Gotówka' });
     expect(await within(remountedCash).findByText('Konto oszczędnościowe')).toBeInTheDocument();

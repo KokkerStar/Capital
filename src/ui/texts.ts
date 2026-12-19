@@ -10,6 +10,27 @@ export const texts = {
   unknownError: 'Coś poszło nie tak. Odśwież stronę.',
   commandError: 'Nie udało się zapisać zmian. Odśwież stronę i spróbuj ponownie.',
 
+  navLabel: 'Widoki',
+  navDashboard: 'Pulpit',
+  navClasses: 'Klasy i pozycje',
+
+  dashboardTitle: 'Pulpit',
+  netCapitalLabel: 'Kapitał netto',
+  noValuationsYet: 'Brak wycen',
+  showByLabel: 'Pokaż według',
+  showByClasses: 'Klas',
+  showByHoldings: 'Pozycji',
+  allocationByClassesCaption: 'Alokacja według klas',
+  allocationByHoldingsCaption: 'Alokacja według pozycji',
+  columnName: 'Nazwa',
+  columnAmount: 'Kwota',
+  columnShare: 'Udział',
+  shareDash: '—',
+  outsideChartTitle: 'Poza wykresem',
+  negativeValuesNote: 'Wartości ujemne pomniejszają kapitał netto, ale nie są na wykresie.',
+  emptyDashboardHint: 'Dodaj pozycje i ich wyceny, żeby zobaczyć alokację.',
+  goToClassesButton: 'Przejdź do klas i pozycji',
+
   classesSectionTitle: 'Klasy aktywów',
   addClassTitle: 'Dodaj klasę',
   classNameLabel: 'Nazwa klasy',
@@ -122,4 +143,12 @@ export function valuationDateText(formattedDate: string): string {
 export function valuationActionLabel(action: 'edit' | 'delete', formattedDate: string): string {
   const prefix = action === 'edit' ? texts.editButton : texts.deleteButton;
   return `${prefix} wycenę z ${formattedDate}`;
+}
+
+export function lastValuationText(formattedDate: string): string {
+  return `Ostatnia wycena: ${formattedDate}`;
+}
+
+export function unvaluedHoldingsText(names: readonly string[]): string {
+  return `Bez wyceny: ${names.join(', ')}`;
 }

@@ -1,16 +1,38 @@
-import type { JSX } from 'react';
+import { useState, type JSX } from 'react';
 import { CapitalProvider, useAppStatus } from '../app';
 import { ClassesScreen } from './ClassesScreen';
+import { DashboardScreen } from './DashboardScreen';
 import { texts } from './texts';
+
+type AppView = 'dashboard' | 'classes';
 
 function AppContent(): JSX.Element {
   const status = useAppStatus();
+  const [view, setView] = useState<AppView>('dashboard');
 
   return (
     <main className="app">
       <header className="app-header">
         <h1>{texts.appTitle}</h1>
       </header>
+      <nav className="app-nav" aria-label={texts.navLabel}>
+        <button
+          type="button"
+          className={`nav-btn${view === 'dashboard' ? ' nav-btn-active' : ''}`}
+          aria-current={view === 'dashboard' ? 'page' : undefined}
+          onClick={() => setView('dashboard')}
+        >
+          {texts.navDashboard}
+        </button>
+        <button
+          type="button"
+          className={`nav-btn${view === 'classes' ? ' nav-btn-active' : ''}`}
+          aria-current={view === 'classes' ? 'page' : undefined}
+          onClick={() => setView('classes')}
+        >
+          {texts.navClasses}
+        </button>
+      </nav>
       {status.state === 'loading' ? (
         <p className="status-message" role="status">
           {texts.loading}
@@ -21,7 +43,17 @@ function AppContent(): JSX.Element {
           {status.reason === 'storageUnavailable' ? texts.storageUnavailable : texts.unknownError}
         </p>
       ) : null}
-      {status.state === 'ready' ? <ClassesScreen /> : null}
+      {status.state === 'ready' && view === 'dashboard' ? (
+        <DashboardScreen onGoToClasses={() => setView('classes')} />
+      ) : null}
+      {status.state === 'ready' && view === 'classes' ? (
+        <section aria-labelledby="classes-screen-title">
+          <h2 id="classes-screen-title" className="screen-title">
+            {texts.classesSectionTitle}
+          </h2>
+          <ClassesScreen />
+        </section>
+      ) : null}
     </main>
   );
 }
