@@ -2,8 +2,7 @@
 
 ## Status
 
-`proposed` · Architekt: Claude · 2026-12-19
-Po akceptacji Człowieka: plan krok po kroku w `T01-scaffold.plan.md` (skill `writing-plans`), status → `approved`.
+`approved` · zaakceptowane przez Człowieka 2026-12-19 · plan: [`T01-scaffold.plan.md`](T01-scaffold.plan.md)
 
 ## Cel
 
@@ -41,7 +40,7 @@ Reguła warstw (ESLint, `no-restricted-imports` z wzorcami ścieżek lub `eslint
 
 ## Pliki
 
-Tworzone (pełna lista; poza nią nic nie zmieniasz, z wyjątkiem `PLAN.md` sekcja 8, wiersz D5):
+Tworzone (pełna lista; poza nią nic nie zmieniasz):
 
 ```
 package.json, package-lock.json
@@ -66,8 +65,7 @@ README.md                 (krótko: czym jest projekt, komendy, link do AGENTS.m
 
 ## Ograniczenia
 
-- Aktualne stabilne wersje bibliotek na dzień realizacji; Node w aktywnej wersji LTS zapisany w `.nvmrc` i w `engines`. Wybrane wersje Node i menedżera pakietów wpisz do `PLAN.md` D5 jako „proponowana”.
-- Menedżer pakietów: `npm` (chyba że D5 zatwierdzi inaczej przed startem).
+- Node 26 LTS (`.nvmrc` = `26`, `engines.node` = `>=26`), npm, TypeScript `~6.0` (D5). Pozostałe biblioteki w aktualnych stabilnych wersjach.
 - TypeScript `strict: true`, `noUncheckedIndexedAccess: true`.
 - Środowisko testów: `jsdom` tylko dla `src/ui/**` i `src/app/**`; `src/domain/**` i `src/storage/**` w `node`.
 - Bez PWA, routera, biblioteki wykresów, `idb` i deployu Pages (to T02 i dalej). Bez logiki domenowej.
