@@ -1,0 +1,186 @@
+# PLAN.md — Capital
+
+Status: **wersja wstępna (proposed)** · Architekt: Claude · do akceptacji: Dawid
+
+## 1. Zakres
+
+Capital to aplikacja webowa PWA, local-first, łącząca podgląd portfela (alokacja kapitału) z domowym budżetem (miesięczne przepływy). Dane w 100% w przeglądarce użytkownika (IndexedDB), kopia zapasowa jako plik JSON.
+
+### Etap 1 — MVP: Kapitał
+- Własne klasy aktywów (domyślnie: Akcje, Obligacje, Krypto, Gotówka) i pozycje w klasach, dodawane ręcznie.
+- Ręczna wycena pozycji z datą; historia wycen (bieżąca wartość = ostatnia wycena).
+- Pulpit: wykres pierścieniowy z udziałem %, łączna kwota kapitału, data ostatniej aktualizacji wyceny.
+- Zapis w IndexedDB; eksport i import kopii zapasowej JSON.
+- Poza zakresem: kursy z API, wiele walut z przeliczaniem, konta/logowanie, synchronizacja.
+
+### Etap 2 — Budżet i przepływy
+- Logika arkusza referencyjnego (sekcja 5) przeniesiona do czystej warstwy `src/domain/budget/`: kategorie przychodów, wydatków i oszczędności; plan miesięczny; rejestr transakcji; podsumowania miesięczne i roczne; stopa oszczędności; „do rozdysponowania”; budżet vs. wykonanie.
+- Powiązanie kategorii oszczędności z klasą/pozycją kapitału (wpłaty na kapitał).
+
+### Etap 3 — Most z Excela
+- Jednorazowy importer XLSX/CSV: podgląd, mapowanie kolumn i kategorii, walidacja całości przed zapisem, zapis atomowy, automatyczna kopia zapasowa przed importem i możliwość wycofania całej paczki.
+
+## 2. Stack
+
+| Obszar | Wybór |
+| ------ | ----- |
+| UI | React + TypeScript (strict) |
+| Build | Vite |
+| Testy | Vitest (+ Testing Library dla UI, `fake-indexeddb` dla storage) |
+| Lint | ESLint (flat config) + reguła granic warstw; Prettier |
+| Dane | IndexedDB przez cienką bibliotekę `idb` |
+| PWA | `vite-plugin-pwa` (manifest, service worker, offline) |
+| Hosting | GitHub Pages (statyczny build, base `/Capital/`) |
+| CI | GitHub Actions: lint, typecheck, test, build; deploy Pages z `main` |
+
+Konkretne wersje (Node LTS, biblioteki) ustala T01 i wpisuje do „Decyzji”.
+
+## 3. Architektura
+
+Warstwy i reguły importów: patrz [`AGENTS.md`](AGENTS.md#architektura-i-granice-warstw). Skrót: `ui → app → (domain, storage)`, `storage → domain`, `domain` nie zależy od niczego.
+
+```
+src/domain/capital/   Etap 1: klasy, pozycje, wyceny, agregacje
+src/domain/budget/    Etap 2: kategorie, plan, transakcje, podsumowania
+src/domain/import/    Etap 3: mapowanie i walidacja wierszy
+src/domain/shared/    Money, daty/miesiące, identyfikatory, Result
+src/storage/          schemat IndexedDB, migracje, repozytoria, backup
+src/app/              use-cases + hooki React
+src/ui/               ekrany i komponenty
+```
+
+## 4. Model danych
+
+Zasady wspólne:
+- `id`: UUID (`crypto.randomUUID()`); `createdAt`/`updatedAt`: ISO datetime.
+- Kwoty: `amountMinor: number` (liczba całkowita, grosze) + `currency` (kod ISO 4217). W MVP każda kwota jest w walucie bazowej; pole `currency` istnieje od początku, żeby multi-waluta nie wymagała migracji danych.
+- Data: `YYYY-MM-DD`; miesiąc: `YYYY-MM`.
+- Usuwanie elementów z historią = `archived: true` (miękkie), żeby nie gubić wycen i transakcji.
+- Każdy rekord ma opcjonalne `importBatchId` (Etap 3: wycofanie paczki importu).
+- Wersja schematu w IndexedDB i w pliku backupu (`schemaVersion`); każda zmiana = migracja z testem.
+
+### Etap 1 (schemat v1)
+
+| Store | Pola | Uwagi |
+| ----- | ---- | ----- |
+| `settings` | `id='app'`, `baseCurrency`, `locale`, `schemaVersion` | singleton |
+| `assetClasses` | `id`, `name`, `color`, `order`, `archived` | domyślne 4 klasy tworzone przy pierwszym uruchomieniu |
+| `holdings` | `id`, `assetClassId`, `name`, `currency`, `note?`, `order`, `archived` | pozycja w klasie |
+| `valuations` | `id`, `holdingId`, `date`, `amountMinor`, `currency` | indeks `[holdingId, date]`; bieżąca wartość = najnowsza data |
+
+Obliczenia domenowe Etapu 1: suma kapitału, udział % klasy i pozycji (suma udziałów = 100% po zaokrągleniu metodą największych reszt), data ostatniej wyceny (max po bieżących wycenach), wartości ujemne i zerowe (patrz przypadki brzegowe).
+
+### Etap 2 (schemat v2, dodawane store'y)
+
+| Store | Pola | Odpowiednik w arkuszu |
+| ----- | ---- | --------------------- |
+| `settings` (+pola) | `budgetStartYear`, `lateIncomeShift: {enabled, fromDay}`, `savingsRateMode: 'allocated' \| 'notSpent'` | zakładka Settings |
+| `budgetCategories` | `id`, `kind: 'income' \| 'expense' \| 'savings'`, `name`, `order`, `archived`, `linkedAssetClassId?`, `linkedHoldingId?` | tabele Income / Expenses / Savings |
+| `budgetPlanEntries` | `id`, `categoryId`, `month`, `amountMinor` | siatka Budget Planning (kategoria × miesiąc) |
+| `transactions` | `id`, `date`, `kind`, `categoryId`, `amountMinor` (dodatnia), `details?` | tabela Tracking |
+
+Wartości pochodne (nie zapisywane, liczone w `domain/`): data efektywna, saldo narastające, sumy, stopy, rankingi.
+
+### Etap 3 (schemat v3)
+
+| Store | Pola |
+| ----- | ---- |
+| `importBatches` | `id`, `source` (`xlsx`/`csv`), `fileName`, `importedAt`, `counts`, `backupRef` |
+
+## 5. Arkusz referencyjny `Budget Plan.xlsx` (Etap 2 i 3)
+
+Plik jest tylko referencją struktury; nie trafia do repo. Nazwy kategorii z arkusza traktujemy jako dane użytkownika: nie kodujemy ich w aplikacji ani w testach.
+
+| Zakładka | Zawartość | Mapowanie |
+| -------- | --------- | --------- |
+| **Settings** | rok startowy; „Shift late income” (aktywne, od dnia X miesiąca); tryb stopy oszczędności | `settings` (Etap 2) |
+| **Budget Planning** | 3 sekcje (Income, Expenses, Savings), wiersz = kategoria, kolumny = 12 miesięcy + Total, bloki dla 12 kolejnych lat od roku startowego; suma sekcji per miesiąc; wiersz „To be allocated” | `budgetCategories` + `budgetPlanEntries` |
+| **Budget Tracking** | tabela: Date, Type (Income/Expenses/Savings), Category, Amount, Details, Balance, Effective Date | `transactions`; Balance i Effective Date liczone |
+| **Calculations** (ukryta) | wybrany rok/okres, dni w okresie i upłynięte, saldo okresu, stopa oszczędności, top 5 kategorii + „Other” per typ, tracked vs budget per miesiąc | funkcje `domain/budget/` |
+| **Budget Dashboard** | wybór roku i okresu (miesiąc / cały rok), tabela kategorii: Tracked, Budget, %Compl., Remaining, Excess; wykresy | ekran pulpitu budżetu |
+| **Dropdown Data** (ukryta) | listy lat i miesięcy do selektorów | tylko UI |
+
+Reguły do przeniesienia do `domain/budget/` (każda z testami):
+
+1. **Suma wiersza planu**: `total(kategoria, rok) = Σ miesięcy`.
+2. **Suma sekcji**: `Σ kategorii` danego typu w miesiącu i w roku.
+3. **Do rozdysponowania**: `income − (expenses + savings)` per miesiąc i rok (plan).
+4. **Data efektywna transakcji**: jeśli `kind = income` i `lateIncomeShift.enabled` i `dzień(date) ≥ fromDay` → 1. dzień następnego miesiąca (z przejściem roku), w innym przypadku `date`. Agregacje okresów używają daty efektywnej.
+5. **Saldo narastające**: `Σ income − Σ (expenses + savings)` dla transakcji z `date ≤` bieżąca (po dacie, nie efektywnej).
+6. **Wykonanie vs budżet** (per kategoria i okres): `tracked`, `budget`, `%compl = tracked / budget` (brak, gdy budget = 0), `remaining = max(budget − tracked, 0)`, `excess = max(tracked − budget, 0)`.
+7. **Saldo okresu**: `income − (expenses + savings)` z transakcji w okresie.
+8. **Stopa oszczędności**: tryb `allocated` = `savings / income`; tryb `notSpent` = `(income − expenses) / income`; brak, gdy income = 0.
+9. **Okres**: miesiąc albo cały rok; dni w okresie i dni upłynięte względem przekazanej daty „dziś” (przeszłe okresy = pełne, przyszłe = 0).
+10. **Struktura do wykresów**: top 5 kategorii per typ wg kwoty + „Pozostałe” (reszta do sumy), pomijając zera; sortowanie kategorii wg wykonania, potem budżetu.
+11. **Powiązanie z kapitałem** (nowe, poza arkuszem): transakcja oszczędności w kategorii powiązanej z klasą/pozycją to wpłata na kapitał; pulpit kapitału może pokazać wpłaty vs wycenę. Szczegóły decyduje T16.
+
+Różnice celowe względem arkusza: brak limitu 12 lat i stałej liczby wierszy; kategorie bez limitu; rok startowy tylko jako domyślny początek widoku.
+
+## 6. Przypadki brzegowe
+
+- Portfel pusty / wszystkie wartości 0 → pulpit ze stanem pustym, bez dzielenia przez zero.
+- Wycena ujemna (np. dług) → dozwolona w danych, wykres pokazuje tylko dodatnie składniki z adnotacją; suma netto liczy wszystko. (do potwierdzenia, pytanie D6)
+- Pozycja bez wyceny → nie wchodzi do sumy, oznaczona w UI.
+- Zaokrąglenia udziałów % → suma zawsze 100,0%.
+- Import backupu z nowszym `schemaVersion` → odmowa z komunikatem; ze starszym → migracja w pamięci, potem zapis.
+- Błąd w trakcie importu → transakcja IndexedDB wycofana, dane bez zmian.
+- Data efektywna w grudniu → styczeń kolejnego roku.
+- Brak wsparcia IndexedDB / tryb prywatny z limitem → komunikat i prośba o eksport.
+- Utrata danych przez wyczyszczenie przeglądarki → przypomnienie o kopii, `navigator.storage.persist()`.
+
+## 7. Zadania
+
+Każde zadanie: osobna specyfikacja `docs/tasks/TNN-slug.md`, osobny PR, zielone CI.
+
+### Etap 1 — Kapitał
+
+| ID | Zadanie | Wynik sprawdzalny |
+| -- | ------- | ----------------- |
+| T01 | Szkielet projektu + CI | `npm run lint/typecheck/test/build` zielone lokalnie i w Actions; reguła warstw blokuje `ui → storage` |
+| T02 | PWA + deploy na GitHub Pages | aplikacja pod `https://kokkerstar.github.io/Capital/`, instalowalna, działa offline |
+| T03 | Domena: `Money`, daty, klasy/pozycje/wyceny, agregacje | testy domeny: suma, udziały (100%), ostatnia wycena, przypadki brzegowe |
+| T04 | Storage v1: schemat, repozytoria, migracje, seed domyślnych klas | testy na `fake-indexeddb`: CRUD, seed raz, migracja |
+| T05 | UI: zarządzanie klasami i pozycjami | dodaj/edytuj/archiwizuj klasę i pozycję; testy komponentów |
+| T06 | UI: wprowadzanie wyceny + historia pozycji | nowa wycena zmienia sumę i datę ostatniej aktualizacji |
+| T07 | UI: pulpit kapitału (wykres pierścieniowy, suma, data, legenda %) | wykres zgodny z agregacją z T03; przełącznik klasy/pozycje (wg D2) |
+| T08 | Kopia zapasowa: eksport/import JSON | round-trip eksport→import daje identyczne dane; błędny plik nie zmienia bazy |
+| T09 | Domknięcie MVP: stany puste, błędy, a11y, `storage.persist`, wydanie `v0.1.0` | checklista MVP odhaczona, tag `v0.1.0` |
+
+### Etap 2 — Budżet
+
+| ID | Zadanie | Wynik sprawdzalny |
+| -- | ------- | ----------------- |
+| T10 | Domena budżetu: typy, data efektywna, saldo narastające (reguły 4–5) | testy reguł 4–5 |
+| T11 | Domena budżetu: plan, sumy, do rozdysponowania, wykonanie vs budżet, stopa oszczędności, okresy, top 5 (reguły 1–3, 6–10) | testy reguł z wartościami policzonymi ręcznie |
+| T12 | Storage v2: migracja v1→v2, repozytoria budżetu, backup v2 | migracja zachowuje dane v1; backup v1 importuje się do v2 |
+| T13 | UI: ustawienia budżetu i kategorie | CRUD kategorii trzech typów, ustawienia z sekcji 5 |
+| T14 | UI: plan budżetu (siatka kategoria × miesiąc dla roku) | edycja komórki aktualizuje sumy wiersza, sekcji i „do rozdysponowania” |
+| T15 | UI: rejestr transakcji | dodawanie/edycja/filtr; saldo i data efektywna widoczne |
+| T16 | Powiązanie oszczędności z kapitałem | wpłaty widoczne przy klasie/pozycji; decyzja modelu w „Decyzjach” |
+| T17 | UI: pulpit budżetu (rok/okres, KPI, tabela wykonania, wykresy) | wartości zgodne z T11 dla danych testowych |
+
+### Etap 3 — Most z Excela
+
+| ID | Zadanie | Wynik sprawdzalny |
+| -- | ------- | ----------------- |
+| T18 | Parser XLSX/CSV do surowych wierszy (w Web Workerze, bez zapisu) | testy na syntetycznych plikach o strukturze z sekcji 5 |
+| T19 | Domena importu: mapowanie kolumn i kategorii, walidacja, raport dry-run | każdy błędny wiersz ma komunikat; zero zapisów |
+| T20 | UI kreatora importu + zapis atomowy z `importBatchId`, auto-backup i cofnięcie paczki | błąd w połowie = baza bez zmian; „cofnij import” usuwa tylko tę paczkę |
+
+## 8. Decyzje
+
+Format: `D<n> · data · decyzja · uzasadnienie · status`. Status `zatwierdzona` tylko po słowach Człowieka.
+
+| ID | Decyzja | Status |
+| -- | ------- | ------ |
+| D0 | Cykl Architekt (Claude) + Budowniczy (Antigravity) + Człowiek wg `duet-workflow`; skille w `.claude/skills/` | zatwierdzona (polecenie startowe, 2026-12-19) |
+| D0a | Stack z sekcji 2; dane wyłącznie lokalnie; hosting GitHub Pages | zatwierdzona (polecenie startowe, 2026-12-19) |
+| D0b | Kwoty w groszach (int), pole `currency` od v1, miękkie usuwanie, `importBatchId` od v1 | proponowana |
+| D1 | Waluta bazowa | otwarta |
+| D2 | Wykres: po klasach / po pozycjach | otwarta |
+| D3 | Historia wycen vs tylko bieżąca wartość | otwarta (rekomendacja: historia) |
+| D4 | Biblioteka wykresów | otwarta |
+| D5 | Node LTS i menedżer pakietów | otwarta |
+| D6 | Wyceny ujemne (zobowiązania) w Etapie 1 | otwarta |
+| D7 | Język UI | otwarta |
+| D8 | Biblioteka do XLSX w Etapie 3 | odłożona do T18 |
