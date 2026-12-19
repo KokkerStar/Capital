@@ -186,3 +186,4 @@ Format: `D<n> · data · decyzja · uzasadnienie · status`. Status `zatwierdzon
 | D8 | Biblioteka do XLSX w Etapie 3 | odłożona do T18 |
 | D9 | Domyślne 4 klasy: można zmieniać nazwę, kolor i kolejność oraz archiwizować; nie są specjalne w modelu | zatwierdzona (2026-12-19) |
 | D10 | Aktualizacja PWA: `registerType: 'autoUpdate'` (nowa wersja aktywuje się sama po przeładowaniu); do ponownej oceny w T09, gdy pojawią się formularze z niezapisanymi danymi | zatwierdzona (2026-12-19) |
+| D11 | Podstawa udziałów na wykresie = **suma dodatnich pozycji** (aktywa brutto). Udział klasy = suma udziałów jej dodatnich pozycji, więc widok klas i widok pozycji zawsze się zgadzają i sumują do 100,00%. Wartość netto klasy (z ujemnymi) jest pokazywana w legendzie, a pozycje ujemne w osobnej liście „Poza wykresem” | proponowana (T07, 2026-12-19) |
