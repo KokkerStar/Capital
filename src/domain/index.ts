@@ -35,3 +35,15 @@ export {
   type HoldingSlice,
   type PortfolioSnapshot,
 } from './capital/portfolio';
+export {
+  BACKUP_FORMAT,
+  BACKUP_SCHEMA_VERSION,
+  backupFileName,
+  countBackup,
+  serializeBackup,
+  type BackupData,
+  type BackupFile,
+  type BackupIssue,
+  type BackupIssueCode,
+} from './backup/backup';
+
