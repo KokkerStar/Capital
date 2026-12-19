@@ -1,0 +1,127 @@
+import { useId, useMemo, useState, type JSX } from 'react';
+import type { Holding } from '../domain';
+import { useAssetClasses, useCapitalService, useHoldings } from '../app';
+import { ArchivedSection } from './ArchivedSection';
+import { AssetClassForm } from './AssetClassForm';
+import { AssetClassItem } from './AssetClassItem';
+import { texts } from './texts';
+
+export function ClassesScreen(): JSX.Element {
+  const service = useCapitalService();
+  const allClasses = useAssetClasses({ includeArchived: true });
+  const allHoldings = useHoldings({ includeArchived: true });
+  const [showArchived, setShowArchived] = useState(false);
+  const showArchivedId = useId();
+
+  const {
+    activeClasses,
+    archivedClasses,
+    activeHoldingsByClass,
+    archivedHoldings,
+    classNamesById,
+  } = useMemo(() => {
+    const classes = allClasses ?? [];
+    const holdings = allHoldings ?? [];
+
+    const activeCls = classes.filter((c) => !c.archived);
+    const archivedCls = classes.filter((c) => c.archived);
+
+    const namesMap = new Map<string, string>();
+    for (const cls of classes) {
+      namesMap.set(cls.id, cls.name);
+    }
+
+    const byClass = new Map<string, Holding[]>();
+    const archivedHld: Holding[] = [];
+    for (const holding of holdings) {
+      if (holding.archived) {
+        archivedHld.push(holding);
+      } else {
+        const list = byClass.get(holding.assetClassId);
+        if (list) {
+          list.push(holding);
+        } else {
+          byClass.set(holding.assetClassId, [holding]);
+        }
+      }
+    }
+
+    return {
+      activeClasses: activeCls,
+      archivedClasses: archivedCls,
+      activeHoldingsByClass: byClass,
+      archivedHoldings: archivedHld,
+      classNamesById: namesMap,
+    };
+  }, [allClasses, allHoldings]);
+
+  if (allClasses === undefined || allHoldings === undefined) {
+    return (
+      <p className="status-message" role="status">
+        {texts.loading}
+      </p>
+    );
+  }
+
+  return (
+    <div className="classes-screen">
+      <div className="add-class-card">
+        <AssetClassForm
+          legend={texts.addClassTitle}
+          submitLabel={texts.addClassButton}
+          resetOnSuccess
+          onSubmit={(input) => service.createAssetClass(input)}
+        />
+      </div>
+
+      {activeClasses.length === 0 ? (
+        <p className="empty-hint">{texts.emptyActiveClasses}</p>
+      ) : (
+        <div className="classes-list">
+          {activeClasses.map((assetClass) => (
+            <AssetClassItem
+              key={assetClass.id}
+              assetClass={assetClass}
+              holdings={activeHoldingsByClass.get(assetClass.id) ?? []}
+              onUpdateClass={(id, input) => service.updateAssetClass(id, input)}
+              onArchiveClass={async (id) => {
+                await service.setAssetClassArchived(id, true);
+              }}
+              onCreateHolding={(input) => service.createHolding(input)}
+              onUpdateHolding={(id, input) => service.updateHolding(id, input)}
+              onArchiveHolding={async (id) => {
+                await service.setHoldingArchived(id, true);
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      <div className="archived-toggle">
+        <label htmlFor={showArchivedId} className="checkbox-label">
+          <input
+            id={showArchivedId}
+            type="checkbox"
+            checked={showArchived}
+            onChange={(event) => setShowArchived(event.target.checked)}
+          />
+          <span>{texts.showArchivedLabel}</span>
+        </label>
+      </div>
+
+      {showArchived ? (
+        <ArchivedSection
+          archivedClasses={archivedClasses}
+          archivedHoldings={archivedHoldings}
+          classNamesById={classNamesById}
+          onRestoreClass={async (id) => {
+            await service.setAssetClassArchived(id, false);
+          }}
+          onRestoreHolding={async (id) => {
+            await service.setHoldingArchived(id, false);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}

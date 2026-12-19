@@ -1,0 +1,96 @@
+import { useId, type JSX } from 'react';
+import type { AssetClass, Holding } from '../domain';
+import { itemLabel, texts } from './texts';
+
+interface ArchivedSectionProps {
+  archivedClasses: AssetClass[];
+  archivedHoldings: Holding[];
+  classNamesById: ReadonlyMap<string, string>;
+  onRestoreClass: (id: string) => Promise<void>;
+  onRestoreHolding: (id: string) => Promise<void>;
+}
+
+export function ArchivedSection({
+  archivedClasses,
+  archivedHoldings,
+  classNamesById,
+  onRestoreClass,
+  onRestoreHolding,
+}: ArchivedSectionProps): JSX.Element {
+  const headingId = useId();
+  const isEmpty = archivedClasses.length === 0 && archivedHoldings.length === 0;
+
+  return (
+    <section className="archived-section" aria-labelledby={headingId}>
+      <h3 id={headingId} className="archived-title">
+        {texts.archivedSectionTitle}
+      </h3>
+
+      {isEmpty ? (
+        <p className="empty-hint">{texts.emptyArchived}</p>
+      ) : (
+        <div className="archived-groups">
+          {archivedClasses.length > 0 ? (
+            <div className="archived-group">
+              <h4 className="archived-subtitle">{texts.archivedClassesTitle}</h4>
+              <ul className="archived-list">
+                {archivedClasses.map((assetClass) => (
+                  <li key={assetClass.id} className="archived-item">
+                    <div className="class-title-group">
+                      <span
+                        className="color-dot"
+                        style={{ backgroundColor: assetClass.color }}
+                        aria-hidden="true"
+                      />
+                      <span className="archived-name">{assetClass.name}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      aria-label={itemLabel('restore', 'class', assetClass.name)}
+                      onClick={() => {
+                        void onRestoreClass(assetClass.id);
+                      }}
+                    >
+                      {texts.restoreButton}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {archivedHoldings.length > 0 ? (
+            <div className="archived-group">
+              <h4 className="archived-subtitle">{texts.archivedHoldingsTitle}</h4>
+              <ul className="archived-list">
+                {archivedHoldings.map((holding) => {
+                  const className = classNamesById.get(holding.assetClassId);
+                  return (
+                    <li key={holding.id} className="archived-item">
+                      <div className="holding-info">
+                        <span className="archived-name">{holding.name}</span>
+                        {className ? <span className="class-badge">{className}</span> : null}
+                        {holding.note ? <span className="holding-note">{holding.note}</span> : null}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        aria-label={itemLabel('restore', 'holding', holding.name)}
+                        onClick={() => {
+                          void onRestoreHolding(holding.id);
+                        }}
+                      >
+                        {texts.restoreButton}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      )}
+    </section>
+  );
+}

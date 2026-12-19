@@ -1,10 +1,36 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import 'fake-indexeddb/auto';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import { App } from './App';
+import { texts } from './texts';
+
+function deleteDb(name: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.deleteDatabase(name);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => resolve();
+  });
+}
 
 describe('App', () => {
-  it('renders app title', () => {
-    render(<App />);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Capital');
+  const createdDbs: string[] = [];
+
+  afterEach(async () => {
+    cleanup();
+    while (createdDbs.length > 0) {
+      const name = createdDbs.pop()!;
+      await deleteDb(name);
+    }
+  });
+
+  it('renders app title and loads default asset classes', async () => {
+    const dbName = `capital-test-${crypto.randomUUID()}`;
+    createdDbs.push(dbName);
+
+    render(<App dbName={dbName} />);
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(texts.appTitle);
+    expect(await screen.findByRole('heading', { name: 'Akcje' })).toBeInTheDocument();
   });
 });
