@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · czeka na akceptację Człowieka (razem z decyzją D12 w [`PLAN.md`](../../PLAN.md) §8)
+`approved` · zaakceptowane przez Człowieka 2026-12-19 (razem z D12) · plan: [`T08-backup.plan.md`](T08-backup.plan.md)
 
 ## Cel
 
@@ -10,7 +10,7 @@ Użytkownik pobiera jednym kliknięciem plik z kopią wszystkich swoich danych i
 
 ## Kontekst
 
-- [`PLAN.md`](../../PLAN.md): §4 (zasady wspólne, `schemaVersion` w bazie i w backupie), §6 (nowszy `schemaVersion` → odmowa; błąd importu → transakcja wycofana), §8 D0b, D1, D3, **D12 (proponowana w tym PR)**.
+- [`PLAN.md`](../../PLAN.md): §4 (zasady wspólne, `schemaVersion` w bazie i w backupie), §6 (nowszy `schemaVersion` → odmowa; błąd importu → transakcja wycofana), §8 D0b, D1, D3, **D12**.
 - Na `main`: typy i walidacja domeny (`AssetClass`, `Holding`, `Valuation`, `AppSettings`, `isIsoDate`, `isAmountMinor`, `isCurrencyCode`, `BASE_CURRENCY`, `Result`), storage v1 (`openCapitalDb`, `SCHEMA_VERSION = 1`, repozytoria), `CapitalService` + `CapitalProvider` z `version`, nawigacja widoków w `App.tsx` (T07).
 - `.gitignore` już blokuje `capital-backup-*.json`.
 - Poza zakresem: scalanie danych (merge), szyfrowanie pliku, automatyczna kopia przed importem (T20), przypomnienia o kopii i `storage.persist` (T09), import XLSX/CSV (Etap 3).
