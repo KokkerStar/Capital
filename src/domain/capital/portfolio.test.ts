@@ -319,5 +319,113 @@ describe('portfolio', () => {
       expect(snapshot.totalMinor).toBe(100000);
       expect(snapshot.classes.map((c) => c.assetClassId)).toEqual(['A', 'B']);
     });
+
+    describe('D11 class shares and chartValueMinor', () => {
+      function assertShareInvariants(snapshot: ReturnType<typeof buildPortfolioSnapshot>): void {
+        const totalClassShares = snapshot.classes.reduce((sum, cls) => sum + cls.shareBp, 0);
+        expect([0, 10000]).toContain(totalClassShares);
+        for (const cls of snapshot.classes) {
+          const sumHoldingShares = cls.holdings.reduce((sum, h) => sum + h.shareBp, 0);
+          expect(cls.shareBp).toBe(sumHoldingShares);
+        }
+      }
+
+      it('includes class in chart when it has +1000 and -2000 (sole class)', () => {
+        const classes = [makeClass('A', 0)];
+        const holdings = [makeHolding('h1', 'A', 0), makeHolding('h2', 'A', 1)];
+        const valuations = [
+          makeValuation('v1', 'h1', '2026-12-01', 1000),
+          makeValuation('v2', 'h2', '2026-12-01', -2000),
+        ];
+
+        const snapshot = buildPortfolioSnapshot({
+          assetClasses: classes,
+          holdings,
+          valuations,
+          currency: 'PLN',
+        });
+
+        expect(snapshot.totalMinor).toBe(-1000);
+        expect(snapshot.chartTotalMinor).toBe(1000);
+        expect(snapshot.classes[0]?.valueMinor).toBe(-1000);
+        expect(snapshot.classes[0]?.chartValueMinor).toBe(1000);
+        expect(snapshot.classes[0]?.shareBp).toBe(10000);
+        expect(snapshot.classes[0]?.inChart).toBe(true);
+        assertShareInvariants(snapshot);
+      });
+
+      it('computes class shares from positive holdings when another class has a negative holding', () => {
+        const classes = [makeClass('A', 0), makeClass('B', 1)];
+        const holdings = [
+          makeHolding('h1', 'A', 0),
+          makeHolding('h2', 'A', 1),
+          makeHolding('h3', 'B', 0),
+          makeHolding('h4', 'B', 1),
+        ];
+        const valuations = [
+          makeValuation('v1', 'h1', '2026-12-01', 6000),
+          makeValuation('v2', 'h2', '2026-12-01', 1500),
+          makeValuation('v3', 'h3', '2026-12-01', 2500),
+          makeValuation('v4', 'h4', '2026-12-01', -500),
+        ];
+
+        const snapshot = buildPortfolioSnapshot({
+          assetClasses: classes,
+          holdings,
+          valuations,
+          currency: 'PLN',
+        });
+
+        expect(snapshot.classes[0]?.shareBp).toBe(7500);
+        expect(snapshot.classes[0]?.chartValueMinor).toBe(7500);
+        expect(snapshot.classes[1]?.shareBp).toBe(2500);
+        expect(snapshot.classes[1]?.valueMinor).toBe(2000);
+        expect(snapshot.classes[1]?.chartValueMinor).toBe(2500);
+        assertShareInvariants(snapshot);
+      });
+
+      it('sums shares to 10000 for three classes with 1/1/1 holdings and matches holding shares', () => {
+        const classes = [makeClass('A', 0), makeClass('B', 1), makeClass('C', 2)];
+        const holdings = [
+          makeHolding('h1', 'A', 0),
+          makeHolding('h2', 'B', 0),
+          makeHolding('h3', 'C', 0),
+        ];
+        const valuations = [
+          makeValuation('v1', 'h1', '2026-12-01', 1),
+          makeValuation('v2', 'h2', '2026-12-01', 1),
+          makeValuation('v3', 'h3', '2026-12-01', 1),
+        ];
+
+        const snapshot = buildPortfolioSnapshot({
+          assetClasses: classes,
+          holdings,
+          valuations,
+          currency: 'PLN',
+        });
+
+        const holdingShares = snapshot.classes.flatMap((c) => c.holdings.map((h) => h.shareBp));
+        expect(holdingShares.reduce((a, b) => a + b, 0)).toBe(10000);
+        assertShareInvariants(snapshot);
+      });
+
+      it('excludes class with only negative holding from chart', () => {
+        const classes = [makeClass('A', 0)];
+        const holdings = [makeHolding('h1', 'A', 0)];
+        const valuations = [makeValuation('v1', 'h1', '2026-12-01', -5000)];
+
+        const snapshot = buildPortfolioSnapshot({
+          assetClasses: classes,
+          holdings,
+          valuations,
+          currency: 'PLN',
+        });
+
+        expect(snapshot.classes[0]?.chartValueMinor).toBe(0);
+        expect(snapshot.classes[0]?.shareBp).toBe(0);
+        expect(snapshot.classes[0]?.inChart).toBe(false);
+        assertShareInvariants(snapshot);
+      });
+    });
   });
 });

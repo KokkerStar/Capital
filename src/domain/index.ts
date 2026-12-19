@@ -13,6 +13,7 @@ export {
 } from './shared/money';
 export { compareIsoDate, formatIsoDate, isIsoDate, type IsoDate } from './shared/dates';
 export { apportion } from './shared/apportion';
+export { formatShareBp } from './shared/percent';
 export { DEFAULT_LOCALE, type AppSettings } from './shared/settings';
 
 export type { AssetClass, Holding, Valuation } from './capital/types';

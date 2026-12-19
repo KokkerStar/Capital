@@ -64,9 +64,18 @@ describe('ValuationsPanel', () => {
     }
   });
 
+  async function renderClassesView(
+    user: ReturnType<typeof userEvent.setup>,
+    dbName: string,
+  ): Promise<ReturnType<typeof render>> {
+    const view = render(<App dbName={dbName} />);
+    await user.click(screen.getByRole('button', { name: texts.navClasses }));
+    return view;
+  }
+
   it('shows "Brak wyceny" in holding row and empty state when panel is expanded', async () => {
     const user = userEvent.setup();
-    render(<App dbName={nextDbName()} />);
+    await renderClassesView(user, nextDbName());
 
     const cashSection = await addHoldingInCash(user);
     const holdingItem = getHoldingListItem(cashSection, 'Konto oszczędnościowe');
@@ -92,7 +101,7 @@ describe('ValuationsPanel', () => {
     const user = userEvent.setup();
     const today = localToday();
     const formattedToday = formatIsoDate(today);
-    render(<App dbName={nextDbName()} />);
+    await renderClassesView(user, nextDbName());
 
     const cashSection = await addHoldingInCash(user);
     const holdingItem = getHoldingListItem(cashSection, 'Konto oszczędnościowe');
@@ -120,7 +129,7 @@ describe('ValuationsPanel', () => {
 
   it('shows validation errors for too many decimals and invalid format without saving', async () => {
     const user = userEvent.setup();
-    render(<App dbName={nextDbName()} />);
+    await renderClassesView(user, nextDbName());
 
     const cashSection = await addHoldingInCash(user);
     const holdingItem = getHoldingListItem(cashSection, 'Konto oszczędnościowe');
@@ -154,7 +163,7 @@ describe('ValuationsPanel', () => {
 
   it('orders history newest first, edits inline returning focus to Edit, and deletes with confirmation or cancel', async () => {
     const user = userEvent.setup();
-    render(<App dbName={nextDbName()} />);
+    await renderClassesView(user, nextDbName());
 
     const cashSection = await addHoldingInCash(user);
     const holdingItem = getHoldingListItem(cashSection, 'Konto oszczędnościowe');
@@ -295,7 +304,7 @@ describe('ValuationsPanel', () => {
 
   it('marks negative valuation with value-negative class and formatted text', async () => {
     const user = userEvent.setup();
-    render(<App dbName={nextDbName()} />);
+    await renderClassesView(user, nextDbName());
 
     const cashSection = await addHoldingInCash(user);
     const holdingItem = getHoldingListItem(cashSection, 'Konto oszczędnościowe');
@@ -383,7 +392,7 @@ describe('ValuationsPanel', () => {
     const user = userEvent.setup();
     const dbName = nextDbName();
 
-    const firstRender = render(<App dbName={dbName} />);
+    const firstRender = await renderClassesView(user, dbName);
     const cashSection = await addHoldingInCash(user);
     const holdingItem = getHoldingListItem(cashSection, 'Konto oszczędnościowe');
     await user.click(
@@ -403,7 +412,7 @@ describe('ValuationsPanel', () => {
 
     firstRender.unmount();
 
-    render(<App dbName={dbName} />);
+    await renderClassesView(user, dbName);
     await screen.findByRole('heading', { level: 2, name: 'Gotówka' });
     const remountedCash = screen.getByRole('region', { name: 'Gotówka' });
     await within(remountedCash).findByText('Konto oszczędnościowe');
@@ -430,7 +439,7 @@ describe('ValuationsPanel', () => {
 
   it('shows empty amount and future date validation errors and cancels edit on Escape', async () => {
     const user = userEvent.setup();
-    render(<App dbName={nextDbName()} />);
+    await renderClassesView(user, nextDbName());
 
     const cashSection = await addHoldingInCash(user);
     const holdingItem = getHoldingListItem(cashSection, 'Konto oszczędnościowe');

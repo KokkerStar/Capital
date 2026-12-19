@@ -7,6 +7,7 @@ import {
   validateAssetClass,
   validateHolding,
   validateValuation,
+  type AppSettings,
   type AssetClass,
   type AssetClassInput,
   type Holding,
@@ -21,6 +22,7 @@ import {
   deleteValuation,
   getAssetClass,
   getHolding,
+  getSettings,
   listAssetClasses,
   listHoldings,
   listValuations,
@@ -55,6 +57,8 @@ export interface CapitalService {
   addValuation(holdingId: string, input: ValuationDraft): Promise<CommandResult<Valuation>>;
   updateValuation(id: string, input: ValuationDraft): Promise<CommandResult<Valuation>>;
   deleteValuation(id: string): Promise<void>;
+
+  getSettings(): Promise<AppSettings>;
 }
 
 export class NotFoundError extends Error {
@@ -347,6 +351,14 @@ export function createCapitalService(db: CapitalDatabase, deps?: Partial<AppDeps
       }
 
       await deleteValuation(db, id);
+    },
+
+    async getSettings() {
+      const settings = await getSettings(db);
+      if (!settings) {
+        throw new NotFoundError('AppSettings record not found');
+      }
+      return settings;
     },
   };
 }

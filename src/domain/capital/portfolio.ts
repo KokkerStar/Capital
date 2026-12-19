@@ -45,6 +45,7 @@ export interface ClassSlice {
   name: string;
   color: string;
   valueMinor: number;
+  chartValueMinor: number;
   shareBp: number;
   inChart: boolean;
   holdings: HoldingSlice[];
@@ -98,6 +99,7 @@ export function buildPortfolioSnapshot(input: {
     );
 
     const valuedAmounts: number[] = [];
+    const positiveAmounts: number[] = [];
     const holdingSlices: HoldingSlice[] = [];
 
     for (const holding of classHoldings) {
@@ -135,20 +137,23 @@ export function buildPortfolioSnapshot(input: {
       holdingSlices.push(slice);
 
       if (valueMinor > 0) {
+        positiveAmounts.push(valueMinor);
         positiveHoldingWeights.push(valueMinor);
         positiveHoldingRefs.push(slice);
       }
     }
 
     const classValueMinor = sumMinor(valuedAmounts);
+    const chartValueMinor = sumMinor(positiveAmounts);
 
     return {
       assetClassId: assetClass.id,
       name: assetClass.name,
       color: assetClass.color,
       valueMinor: classValueMinor,
+      chartValueMinor,
       shareBp: 0,
-      inChart: classValueMinor > 0,
+      inChart: chartValueMinor > 0,
       holdings: holdingSlices,
     };
   });
@@ -166,17 +171,8 @@ export function buildPortfolioSnapshot(input: {
       }
     }
 
-    const positiveClasses = classes.filter((cls) => cls.valueMinor > 0);
-    const classShares = apportion(
-      positiveClasses.map((cls) => cls.valueMinor),
-      TOTAL_BASIS_POINTS,
-    );
-    for (let i = 0; i < positiveClasses.length; i++) {
-      const cls = positiveClasses[i];
-      const share = classShares[i];
-      if (cls && share !== undefined) {
-        cls.shareBp = share;
-      }
+    for (const cls of classes) {
+      cls.shareBp = cls.holdings.reduce((sum, h) => sum + h.shareBp, 0);
     }
   }
 

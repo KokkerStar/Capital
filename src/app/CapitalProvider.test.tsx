@@ -3,31 +3,44 @@ import { StrictMode, type JSX } from 'react';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Valuation } from '../domain';
-import { openCapitalDb, StorageUnavailableError, type CapitalDatabase } from '../storage';
+import {
+  listValuations,
+  openCapitalDb,
+  StorageUnavailableError,
+  type CapitalDatabase,
+} from '../storage';
 import {
   CapitalProvider,
   useAppStatus,
   useAssetClasses,
   useCapitalService,
   useHoldings,
+  usePortfolioSnapshot,
   useToday,
   useValuations,
 } from './CapitalProvider';
 import type { CapitalService } from './capitalService';
 
-const { originalOpenCapitalDb } = vi.hoisted(() => ({
+const { originalOpenCapitalDb, originalListValuations } = vi.hoisted(() => ({
   originalOpenCapitalDb: {
     fn: undefined as typeof openCapitalDb | undefined,
+  },
+  originalListValuations: {
+    fn: undefined as typeof listValuations | undefined,
   },
 }));
 
 vi.mock('../storage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../storage')>();
   originalOpenCapitalDb.fn = actual.openCapitalDb;
+  originalListValuations.fn = actual.listValuations;
   return {
     ...actual,
     openCapitalDb: vi.fn((...args: Parameters<typeof actual.openCapitalDb>) =>
       actual.openCapitalDb(...args),
+    ),
+    listValuations: vi.fn((...args: Parameters<typeof actual.listValuations>) =>
+      actual.listValuations(...args),
     ),
   };
 });
@@ -84,6 +97,13 @@ describe('CapitalProvider', () => {
         throw new Error('Original openCapitalDb not initialized');
       }
       return originalOpenCapitalDb.fn(...args);
+    });
+    vi.mocked(listValuations).mockReset();
+    vi.mocked(listValuations).mockImplementation((...args) => {
+      if (!originalListValuations.fn) {
+        throw new Error('Original listValuations not initialized');
+      }
+      return originalListValuations.fn(...args);
     });
   });
 
@@ -469,5 +489,70 @@ describe('CapitalProvider', () => {
     }
     expect(afterSwitch[afterSwitch.length - 1]?.valuations).toHaveLength(1);
     expect(afterSwitch[afterSwitch.length - 1]?.valuations?.[0]?.amountMinor).toBe(22200);
+  });
+
+  it('re-renders usePortfolioSnapshot after addValuation and calls listValuations once without holdingId', async () => {
+    const dbName = nextDbName();
+    let capturedService: CapitalService | undefined;
+
+    function SnapshotProbe(): JSX.Element {
+      const status = useAppStatus();
+      const snapshot = usePortfolioSnapshot();
+      return (
+        <div>
+          <span data-testid="status">{status.state}</span>
+          <span data-testid="total">
+            {snapshot === undefined ? 'loading' : String(snapshot.totalMinor)}
+          </span>
+          {status.state === 'ready' ? (
+            <ServiceBridge
+              onService={(service) => {
+                capturedService = service;
+              }}
+            />
+          ) : null}
+        </div>
+      );
+    }
+
+    render(
+      <CapitalProvider dbName={dbName} deps={{ today: () => '2026-12-19' }}>
+        <SnapshotProbe />
+      </CapitalProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('status')).toHaveTextContent('ready');
+      expect(screen.getByTestId('total')).toHaveTextContent('0');
+    });
+
+    expect(listValuations).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(listValuations).mock.calls[0]?.[1]).toBeUndefined();
+
+    vi.mocked(listValuations).mockClear();
+
+    await act(async () => {
+      const [cls] = await capturedService!.listAssetClasses();
+      const holding = await capturedService!.createHolding({
+        assetClassId: cls!.id,
+        name: 'ETF Global',
+      });
+      expect(holding.ok).toBe(true);
+      if (holding.ok) {
+        const added = await capturedService!.addValuation(holding.value.id, {
+          date: '2026-12-19',
+          amountMinor: 125000,
+        });
+        expect(added.ok).toBe(true);
+      }
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('total')).toHaveTextContent('125000');
+    });
+
+    for (const call of vi.mocked(listValuations).mock.calls) {
+      expect(call[1]).toBeUndefined();
+    }
   });
 });
