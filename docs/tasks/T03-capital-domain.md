@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-19 · bez osobnego planu: przypadki testowe są w tej specyfikacji, kolejność wynika z zależności plików (shared → capital).
+`done` · zmergowane na `main` 2026-12-19 (PR #8, merge `b922e2e`) · bez osobnego planu
 
 ## Cel
 
