@@ -5,6 +5,7 @@ export {
   useAssetClasses,
   useCapitalService,
   useHoldings,
+  usePortfolioSnapshot,
   useToday,
   useValuations,
   type AppStatus,

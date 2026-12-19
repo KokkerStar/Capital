@@ -7,7 +7,14 @@ import {
   type JSX,
   type ReactNode,
 } from 'react';
-import type { AssetClass, Holding, IsoDate, Valuation } from '../domain';
+import {
+  buildPortfolioSnapshot,
+  type AssetClass,
+  type Holding,
+  type IsoDate,
+  type PortfolioSnapshot,
+  type Valuation,
+} from '../domain';
 import {
   ensureSeeded,
   openCapitalDb,
@@ -120,6 +127,7 @@ export function CapitalProvider({
       listAssetClasses: (opts) => rawService.listAssetClasses(opts),
       listHoldings: (opts) => rawService.listHoldings(opts),
       listValuations: (opts) => rawService.listValuations(opts),
+      getSettings: () => rawService.getSettings(),
       async createAssetClass(input) {
         const result = await rawService.createAssetClass(input);
         if (result.ok) {
@@ -303,4 +311,45 @@ export function useValuations(opts?: { holdingId?: string }): Valuation[] | unde
   return service && state && state.service === service && state.holdingId === holdingId
     ? state.items
     : undefined;
+}
+
+export function usePortfolioSnapshot(): PortfolioSnapshot | undefined {
+  const { service, version } = useCapitalContext();
+  const [snapshot, setSnapshot] = useState<PortfolioSnapshot | undefined>(undefined);
+
+  useEffect(() => {
+    if (!service) {
+      return;
+    }
+    let cancelled = false;
+    Promise.all([
+      service.listAssetClasses({ includeArchived: true }),
+      service.listHoldings({ includeArchived: true }),
+      service.listValuations(),
+      service.getSettings(),
+    ])
+      .then(([assetClasses, holdings, valuations, settings]) => {
+        if (!cancelled) {
+          setSnapshot(
+            buildPortfolioSnapshot({
+              assetClasses,
+              holdings,
+              valuations,
+              currency: settings.baseCurrency,
+            }),
+          );
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          console.error(error);
+          setSnapshot(undefined);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [service, version]);
+
+  return service ? snapshot : undefined;
 }

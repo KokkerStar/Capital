@@ -555,4 +555,21 @@ describe('capitalService', () => {
       expect(latestValuation(listed, holdingId)).toEqual(second.value);
     });
   });
+
+  describe('settings', () => {
+    it('returns seeded settings with PLN baseCurrency', async () => {
+      const settings = await service.getSettings();
+      expect(settings.baseCurrency).toBe('PLN');
+    });
+
+    it('throws Error when settings record is missing', async () => {
+      const empty = await openTestDb();
+      try {
+        const emptyService = createCapitalService(empty.db, createDeterministicDeps());
+        await expect(emptyService.getSettings()).rejects.toThrow(Error);
+      } finally {
+        await closeAndDeleteDb(empty.db, empty.name);
+      }
+    });
+  });
 });
