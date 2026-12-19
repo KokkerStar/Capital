@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-19 · plan: [`T06-valuations-ui.plan.md`](T06-valuations-ui.plan.md)
+`done` · zmergowane na `main` 2026-12-19 (PR #14, merge `f9e4741`) · plan: [`T06-valuations-ui.plan.md`](T06-valuations-ui.plan.md)
 
 ## Cel
 
