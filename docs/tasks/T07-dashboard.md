@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-19 (razem z D11) · plan: [`T07-dashboard.plan.md`](T07-dashboard.plan.md)
+`done` · zmergowane na `main` 2026-12-19 (PR #16, merge `a9cdfae`) · plan: [`T07-dashboard.plan.md`](T07-dashboard.plan.md)
 
 ## Cel
 
