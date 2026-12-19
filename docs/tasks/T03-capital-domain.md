@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · Architekt: Claude · 2026-12-19 · bez osobnego planu: przypadki testowe są w tej specyfikacji, kolejność wynika z zależności plików (shared → capital).
+`approved` · zaakceptowane przez Człowieka 2026-12-19 · bez osobnego planu: przypadki testowe są w tej specyfikacji, kolejność wynika z zależności plików (shared → capital).
 
 ## Cel
 
