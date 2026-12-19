@@ -40,6 +40,7 @@ export {
   BACKUP_SCHEMA_VERSION,
   backupFileName,
   countBackup,
+  parseBackup,
   serializeBackup,
   type BackupData,
   type BackupFile,
