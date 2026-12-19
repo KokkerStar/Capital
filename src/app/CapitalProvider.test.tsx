@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { StrictMode, type JSX } from 'react';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Valuation } from '../domain';
 import { openCapitalDb, StorageUnavailableError, type CapitalDatabase } from '../storage';
 import {
   CapitalProvider,
@@ -9,6 +10,8 @@ import {
   useAssetClasses,
   useCapitalService,
   useHoldings,
+  useToday,
+  useValuations,
 } from './CapitalProvider';
 import type { CapitalService } from './capitalService';
 
@@ -272,5 +275,199 @@ describe('CapitalProvider', () => {
     } finally {
       errorSpy.mockRestore();
     }
+  });
+
+  it('re-renders useValuations after addValuation, updateValuation, and deleteValuation via context service', async () => {
+    const dbName = nextDbName();
+    let capturedService: CapitalService | undefined;
+
+    function ValuationProbe({ holdingId }: { holdingId?: string }): JSX.Element {
+      const status = useAppStatus();
+      const valuations = useValuations(holdingId ? { holdingId } : undefined);
+      const today = useToday();
+      return (
+        <div>
+          <span data-testid="status">{status.state}</span>
+          <span data-testid="today">{today}</span>
+          <span data-testid="valuations">
+            {valuations === undefined
+              ? 'loading'
+              : valuations.map((v) => `${v.date}:${v.amountMinor}`).join(',')}
+          </span>
+          {status.state === 'ready' ? (
+            <ServiceBridge
+              onService={(service) => {
+                capturedService = service;
+              }}
+            />
+          ) : null}
+        </div>
+      );
+    }
+
+    const providerDeps = { today: () => '2026-12-19' };
+
+    const { rerender } = render(
+      <CapitalProvider dbName={dbName} deps={providerDeps}>
+        <ValuationProbe />
+      </CapitalProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('status')).toHaveTextContent('ready');
+    });
+    expect(screen.getByTestId('today')).toHaveTextContent('2026-12-19');
+
+    let holdingId = '';
+    await act(async () => {
+      const [cls] = await capturedService!.listAssetClasses();
+      const holding = await capturedService!.createHolding({
+        assetClassId: cls!.id,
+        name: 'Lokata',
+      });
+      expect(holding.ok).toBe(true);
+      if (holding.ok) {
+        holdingId = holding.value.id;
+      }
+    });
+
+    rerender(
+      <CapitalProvider dbName={dbName} deps={providerDeps}>
+        <ValuationProbe holdingId={holdingId} />
+      </CapitalProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('valuations')).toHaveTextContent('');
+    });
+
+    let valuationId = '';
+    await act(async () => {
+      const added = await capturedService!.addValuation(holdingId, {
+        date: '2026-12-19',
+        amountMinor: 150000,
+      });
+      expect(added.ok).toBe(true);
+      if (added.ok) {
+        valuationId = added.value.id;
+      }
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('valuations')).toHaveTextContent('2026-12-19:150000');
+    });
+
+    await act(async () => {
+      const updated = await capturedService!.updateValuation(valuationId, {
+        date: '2026-12-18',
+        amountMinor: 120000,
+      });
+      expect(updated.ok).toBe(true);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('valuations')).toHaveTextContent('2026-12-18:120000');
+    });
+
+    await act(async () => {
+      await capturedService!.deleteValuation(valuationId);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('valuations')).toHaveTextContent('');
+    });
+  });
+
+  it('returns undefined before loading new holding valuations when holdingId changes (Review Focus 3)', async () => {
+    const dbName = nextDbName();
+    let capturedService: CapitalService | undefined;
+    const snapshots: Array<{ holdingId: string; valuations: Valuation[] | undefined }> = [];
+
+    function SwitchProbe({ holdingId }: { holdingId: string }): JSX.Element {
+      const status = useAppStatus();
+      const valuations = useValuations({ holdingId });
+      snapshots.push({ holdingId, valuations });
+      return (
+        <div>
+          <span data-testid="status">{status.state}</span>
+          <span data-testid="valuations">
+            {valuations === undefined
+              ? 'loading'
+              : valuations.map((v) => `${v.holdingId}:${v.amountMinor}`).join(',')}
+          </span>
+          {status.state === 'ready' ? (
+            <ServiceBridge
+              onService={(service) => {
+                capturedService = service;
+              }}
+            />
+          ) : null}
+        </div>
+      );
+    }
+
+    const providerDeps = { today: () => '2026-12-19' };
+
+    const { rerender } = render(
+      <CapitalProvider dbName={dbName} deps={providerDeps}>
+        <SwitchProbe holdingId="placeholder" />
+      </CapitalProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('status')).toHaveTextContent('ready');
+    });
+
+    let holdingA = '';
+    let holdingB = '';
+    await act(async () => {
+      const [cls] = await capturedService!.listAssetClasses();
+      const resA = await capturedService!.createHolding({
+        assetClassId: cls!.id,
+        name: 'Pozycja A',
+      });
+      const resB = await capturedService!.createHolding({
+        assetClassId: cls!.id,
+        name: 'Pozycja B',
+      });
+      if (!resA.ok || !resB.ok) throw new Error('Expected holdings');
+      holdingA = resA.value.id;
+      holdingB = resB.value.id;
+      await capturedService!.addValuation(holdingA, { date: '2026-12-10', amountMinor: 11100 });
+      await capturedService!.addValuation(holdingB, { date: '2026-12-11', amountMinor: 22200 });
+    });
+
+    rerender(
+      <CapitalProvider dbName={dbName} deps={providerDeps}>
+        <SwitchProbe holdingId={holdingA} />
+      </CapitalProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('valuations')).toHaveTextContent(`${holdingA}:11100`);
+    });
+
+    const beforeSwitchIndex = snapshots.length;
+
+    rerender(
+      <CapitalProvider dbName={dbName} deps={providerDeps}>
+        <SwitchProbe holdingId={holdingB} />
+      </CapitalProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('valuations')).toHaveTextContent(`${holdingB}:22200`);
+    });
+
+    const afterSwitch = snapshots.slice(beforeSwitchIndex).filter((s) => s.holdingId === holdingB);
+    expect(afterSwitch.length).toBeGreaterThanOrEqual(2);
+    expect(afterSwitch[0]?.valuations).toBeUndefined();
+    for (const entry of afterSwitch) {
+      if (entry.valuations !== undefined) {
+        expect(entry.valuations.every((v) => v.holdingId === holdingB)).toBe(true);
+      }
+    }
+    expect(afterSwitch[afterSwitch.length - 1]?.valuations).toHaveLength(1);
+    expect(afterSwitch[afterSwitch.length - 1]?.valuations?.[0]?.amountMinor).toBe(22200);
   });
 });

@@ -1,6 +1,14 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ensureSeeded, listAssetClasses, listHoldings, type CapitalDatabase } from '../storage';
+import { latestValuation } from '../domain';
+import {
+  ensureSeeded,
+  listAssetClasses,
+  listHoldings,
+  listValuations,
+  putValuation,
+  type CapitalDatabase,
+} from '../storage';
 import { closeAndDeleteDb, openTestDb } from '../storage/test-utils';
 import {
   createCapitalService,
@@ -22,6 +30,7 @@ function createDeterministicDeps(): AppDeps {
       idCounter += 1;
       return `id-${idCounter}`;
     },
+    today: () => '2026-12-19',
   };
 }
 
@@ -311,6 +320,239 @@ describe('capitalService', () => {
       const withArchived = await service.listHoldings({ includeArchived: true });
       expect(withArchived).toHaveLength(1);
       expect(withArchived[0]?.archived).toBe(true);
+    });
+  });
+
+  describe('valuations', () => {
+    async function createActiveHolding(name = 'Konto'): Promise<{
+      assetClassId: string;
+      holdingId: string;
+    }> {
+      const [assetClass] = await service.listAssetClasses();
+      if (!assetClass) {
+        throw new Error('Expected seeded asset class');
+      }
+      const created = await service.createHolding({
+        assetClassId: assetClass.id,
+        name,
+      });
+      if (!created.ok) {
+        throw new Error('Expected holding creation to succeed');
+      }
+      return { assetClassId: assetClass.id, holdingId: created.value.id };
+    }
+
+    it('adds a valuation with holding currency and matching timestamps', async () => {
+      const { holdingId } = await createActiveHolding();
+
+      const result = await service.addValuation(holdingId, {
+        date: '2026-12-19',
+        amountMinor: 150000,
+      });
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+
+      expect(result.value.holdingId).toBe(holdingId);
+      expect(result.value.currency).toBe('PLN');
+      expect(result.value.date).toBe('2026-12-19');
+      expect(result.value.amountMinor).toBe(150000);
+      expect(result.value.createdAt).toBe(result.value.updatedAt);
+
+      const stored = await service.listValuations({ holdingId });
+      expect(stored).toEqual([result.value]);
+    });
+
+    it('rejects a future date and writes nothing', async () => {
+      const { holdingId } = await createActiveHolding();
+
+      const result = await service.addValuation(holdingId, {
+        date: '2026-12-20',
+        amountMinor: 150000,
+      });
+
+      expect(result).toEqual({
+        ok: false,
+        error: [{ field: 'date', code: 'futureDate' }],
+      });
+      expect(await listValuations(db, { holdingId })).toHaveLength(0);
+    });
+
+    it('collects invalidAmount and futureDate issues together', async () => {
+      const { holdingId } = await createActiveHolding();
+
+      const result = await service.addValuation(holdingId, {
+        date: '2026-12-20',
+        amountMinor: 12.5,
+      });
+
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.error).toEqual(
+        expect.arrayContaining([
+          { field: 'amountMinor', code: 'invalidAmount' },
+          { field: 'date', code: 'futureDate' },
+        ]),
+      );
+      expect(await listValuations(db, { holdingId })).toHaveLength(0);
+    });
+
+    it('allows negative valuation amounts (D6)', async () => {
+      const { holdingId } = await createActiveHolding();
+
+      const result = await service.addValuation(holdingId, {
+        date: '2026-12-19',
+        amountMinor: -20000,
+      });
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.value.amountMinor).toBe(-20000);
+    });
+
+    it('rejects adding a valuation to an archived holding or a holding in an archived class', async () => {
+      const { holdingId: archivedHoldingId } = await createActiveHolding('Zarchiwizowana');
+      await service.setHoldingArchived(archivedHoldingId, true);
+
+      const resArchivedHolding = await service.addValuation(archivedHoldingId, {
+        date: '2026-12-19',
+        amountMinor: 10000,
+      });
+      expect(resArchivedHolding).toEqual({
+        ok: false,
+        error: [{ field: 'holdingId', code: 'required' }],
+      });
+
+      const { assetClassId, holdingId: inArchivedClassId } = await createActiveHolding('W klasie');
+      await service.setAssetClassArchived(assetClassId, true);
+
+      const resArchivedClass = await service.addValuation(inArchivedClassId, {
+        date: '2026-12-19',
+        amountMinor: 10000,
+      });
+      expect(resArchivedClass).toEqual({
+        ok: false,
+        error: [{ field: 'holdingId', code: 'required' }],
+      });
+    });
+
+    it('throws NotFoundError when adding a valuation for a non-existent holding', async () => {
+      await expect(
+        service.addValuation('nie-ma', { date: '2026-12-19', amountMinor: 10000 }),
+      ).rejects.toThrow(NotFoundError);
+    });
+
+    it('updates an existing valuation preserving id, holdingId, currency, createdAt, importBatchId', async () => {
+      const { holdingId } = await createActiveHolding();
+
+      const seededRecord = {
+        id: 'val-imported',
+        holdingId,
+        date: '2026-12-10',
+        amountMinor: 100000,
+        currency: 'PLN',
+        createdAt: '2026-12-10T08:00:00.000Z',
+        updatedAt: '2026-12-10T08:00:00.000Z',
+        importBatchId: 'batch-1',
+      };
+      await putValuation(db, seededRecord);
+
+      const result = await service.updateValuation('val-imported', {
+        date: '2026-12-15',
+        amountMinor: 125000,
+      });
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+
+      expect(result.value.id).toBe('val-imported');
+      expect(result.value.holdingId).toBe(holdingId);
+      expect(result.value.currency).toBe('PLN');
+      expect(result.value.createdAt).toBe('2026-12-10T08:00:00.000Z');
+      expect(result.value.importBatchId).toBe('batch-1');
+      expect(result.value.date).toBe('2026-12-15');
+      expect(result.value.amountMinor).toBe(125000);
+      expect(result.value.updatedAt).not.toBe(seededRecord.updatedAt);
+    });
+
+    it('rejects updating a valuation with a future date', async () => {
+      const { holdingId } = await createActiveHolding();
+      const added = await service.addValuation(holdingId, {
+        date: '2026-12-10',
+        amountMinor: 100000,
+      });
+      expect(added.ok).toBe(true);
+      if (!added.ok) return;
+
+      const updated = await service.updateValuation(added.value.id, {
+        date: '2026-12-20',
+        amountMinor: 100000,
+      });
+      expect(updated).toEqual({
+        ok: false,
+        error: [{ field: 'date', code: 'futureDate' }],
+      });
+    });
+
+    it('throws NotFoundError when updating or deleting a non-existent valuation', async () => {
+      await expect(
+        service.updateValuation('nie-ma', { date: '2026-12-19', amountMinor: 1000 }),
+      ).rejects.toThrow(NotFoundError);
+      await expect(service.deleteValuation('nie-ma')).rejects.toThrow(NotFoundError);
+    });
+
+    it('deletes a valuation permanently without affecting others', async () => {
+      const { holdingId } = await createActiveHolding();
+      const v1 = await service.addValuation(holdingId, {
+        date: '2026-12-01',
+        amountMinor: 100000,
+      });
+      const v2 = await service.addValuation(holdingId, {
+        date: '2026-12-10',
+        amountMinor: 120000,
+      });
+      expect(v1.ok && v2.ok).toBe(true);
+      if (!v1.ok || !v2.ok) return;
+
+      await service.deleteValuation(v2.value.id);
+
+      const remaining = await service.listValuations({ holdingId });
+      expect(remaining).toEqual([v1.value]);
+    });
+
+    it('uses today independently from UTC now (Review Focus 1)', async () => {
+      const { holdingId } = await createActiveHolding();
+      const tzService = createCapitalService(db, {
+        now: () => '2026-12-19T23:30:00.000Z',
+        newId: () => 'id-tz-1',
+        today: () => '2026-12-20',
+      });
+
+      const result = await tzService.addValuation(holdingId, {
+        date: '2026-12-20',
+        amountMinor: 50000,
+      });
+      expect(result.ok).toBe(true);
+    });
+
+    it('allows multiple valuations on the same day with latestValuation picking newest createdAt (Review Focus 2)', async () => {
+      const { holdingId } = await createActiveHolding();
+      const first = await service.addValuation(holdingId, {
+        date: '2026-12-19',
+        amountMinor: 100000,
+      });
+      const second = await service.addValuation(holdingId, {
+        date: '2026-12-19',
+        amountMinor: 150000,
+      });
+      expect(first.ok && second.ok).toBe(true);
+      if (!first.ok || !second.ok) return;
+
+      expect(second.value.createdAt > first.value.createdAt).toBe(true);
+
+      const listed = await service.listValuations({ holdingId });
+      expect(listed).toHaveLength(2);
+      expect(latestValuation(listed, holdingId)).toEqual(second.value);
     });
   });
 });

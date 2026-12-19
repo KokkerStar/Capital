@@ -5,6 +5,8 @@ export {
   useAssetClasses,
   useCapitalService,
   useHoldings,
+  useToday,
+  useValuations,
   type AppStatus,
 } from './CapitalProvider';
 export {
@@ -12,4 +14,5 @@ export {
   type AppDeps,
   type CapitalService,
   type CommandResult,
+  type ValuationDraft,
 } from './capitalService';

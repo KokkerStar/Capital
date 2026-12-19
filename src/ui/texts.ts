@@ -1,4 +1,4 @@
-import type { ValidationCode } from '../domain';
+import type { AmountParseError, ValidationCode } from '../domain';
 
 export const DEFAULT_CLASS_COLOR = '#64748b';
 
@@ -8,6 +8,7 @@ export const texts = {
   storageUnavailable:
     'Ta przeglądarka nie pozwala zapisywać danych lokalnie (np. w trybie prywatnym). Otwórz Capital w zwykłym oknie.',
   unknownError: 'Coś poszło nie tak. Odśwież stronę.',
+  commandError: 'Nie udało się zapisać zmian. Odśwież stronę i spróbuj ponownie.',
 
   classesSectionTitle: 'Klasy aktywów',
   addClassTitle: 'Dodaj klasę',
@@ -22,11 +23,23 @@ export const texts = {
   addHoldingButton: 'Dodaj pozycję',
   emptyHoldings: 'Brak pozycji w tej klasie.',
 
+  valuationsButton: 'Wyceny',
+  newValuationTitle: 'Nowa wycena',
+  valuationAmountLabel: 'Kwota (PLN)',
+  valuationDateLabel: 'Data',
+  saveValuationButton: 'Zapisz wycenę',
+  noValuation: 'Brak wyceny',
+  asOfDatePrefix: 'z dnia',
+  valuationsHistoryTitle: 'Historia wycen',
+  emptyValuations: 'Brak wycen tej pozycji.',
+
   editButton: 'Edytuj',
   archiveButton: 'Archiwizuj',
   restoreButton: 'Przywróć',
   saveButton: 'Zapisz',
   cancelButton: 'Anuluj',
+  deleteButton: 'Usuń',
+  confirmDeleteButton: 'Potwierdź usunięcie',
 
   showArchivedLabel: 'Pokaż zarchiwizowane',
   archivedSectionTitle: 'Zarchiwizowane',
@@ -38,9 +51,27 @@ export const texts = {
     required: 'To pole jest wymagane.',
     tooLong: 'Tekst jest za długi.',
     invalidColor: 'Wybierz poprawny kolor.',
+    invalidDate: 'Podaj poprawną datę.',
+    futureDate: 'Data nie może być z przyszłości.',
+    invalidAmount: 'Wpisz kwotę, np. 1 234,56.',
+    tooManyDecimals: 'Maksymalnie 2 miejsca po przecinku.',
+    outOfRange: 'Kwota jest za duża.',
     fallback: 'Nieprawidłowa wartość.',
   },
 } as const;
+
+export function amountErrorMessage(code: AmountParseError): string {
+  switch (code) {
+    case 'empty':
+      return texts.validation.required;
+    case 'invalidFormat':
+      return texts.validation.invalidAmount;
+    case 'tooManyDecimals':
+      return texts.validation.tooManyDecimals;
+    case 'outOfRange':
+      return texts.validation.outOfRange;
+  }
+}
 
 export function validationMessage(code: ValidationCode): string {
   switch (code) {
@@ -50,6 +81,12 @@ export function validationMessage(code: ValidationCode): string {
       return texts.validation.tooLong;
     case 'invalidColor':
       return texts.validation.invalidColor;
+    case 'invalidDate':
+      return texts.validation.invalidDate;
+    case 'futureDate':
+      return texts.validation.futureDate;
+    case 'invalidAmount':
+      return texts.validation.invalidAmount;
     default:
       return texts.validation.fallback;
   }
@@ -72,4 +109,17 @@ export function itemLabel(
   name: string,
 ): string {
   return `${ACTION_LABELS[action]} ${KIND_LABELS[kind]} ${name}`;
+}
+
+export function holdingValuationsLabel(name: string): string {
+  return `Wyceny pozycji ${name}`;
+}
+
+export function valuationDateText(formattedDate: string): string {
+  return `${texts.asOfDatePrefix} ${formattedDate}`;
+}
+
+export function valuationActionLabel(action: 'edit' | 'delete', formattedDate: string): string {
+  const prefix = action === 'edit' ? texts.editButton : texts.deleteButton;
+  return `${prefix} wycenę z ${formattedDate}`;
 }

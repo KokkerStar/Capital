@@ -7,7 +7,7 @@ import {
   type JSX,
   type ReactNode,
 } from 'react';
-import type { AssetClass, Holding } from '../domain';
+import type { AssetClass, Holding, IsoDate, Valuation } from '../domain';
 import {
   ensureSeeded,
   openCapitalDb,
@@ -30,6 +30,7 @@ interface CapitalContextValue {
   status: AppStatus;
   service: CapitalService | null;
   version: number;
+  today: () => IsoDate;
 }
 
 const CapitalContext = createContext<CapitalContextValue | null>(null);
@@ -57,9 +58,10 @@ export function CapitalProvider({
 
   const nowDep = deps?.now;
   const newIdDep = deps?.newId;
+  const todayDep = deps?.today;
   const resolvedDeps = useMemo(
-    () => resolveAppDeps({ now: nowDep, newId: newIdDep }),
-    [nowDep, newIdDep],
+    () => resolveAppDeps({ now: nowDep, newId: newIdDep, today: todayDep }),
+    [nowDep, newIdDep, todayDep],
   );
 
   useEffect(() => {
@@ -117,6 +119,7 @@ export function CapitalProvider({
     return {
       listAssetClasses: (opts) => rawService.listAssetClasses(opts),
       listHoldings: (opts) => rawService.listHoldings(opts),
+      listValuations: (opts) => rawService.listValuations(opts),
       async createAssetClass(input) {
         const result = await rawService.createAssetClass(input);
         if (result.ok) {
@@ -155,12 +158,30 @@ export function CapitalProvider({
         bump();
         return result;
       },
+      async addValuation(holdingId, input) {
+        const result = await rawService.addValuation(holdingId, input);
+        if (result.ok) {
+          bump();
+        }
+        return result;
+      },
+      async updateValuation(id, input) {
+        const result = await rawService.updateValuation(id, input);
+        if (result.ok) {
+          bump();
+        }
+        return result;
+      },
+      async deleteValuation(id) {
+        await rawService.deleteValuation(id);
+        bump();
+      },
     };
   }, [rawService]);
 
   const value = useMemo<CapitalContextValue>(
-    () => ({ status, service, version }),
-    [status, service, version],
+    () => ({ status, service, version, today: resolvedDeps.today }),
+    [status, service, version, resolvedDeps.today],
   );
 
   return <CapitalContext.Provider value={value}>{children}</CapitalContext.Provider>;
@@ -168,6 +189,10 @@ export function CapitalProvider({
 
 export function useAppStatus(): AppStatus {
   return useCapitalContext().status;
+}
+
+export function useToday(): IsoDate {
+  return useCapitalContext().today();
 }
 
 export function useCapitalService(): CapitalService {
@@ -238,4 +263,44 @@ export function useHoldings(opts?: {
   }, [service, version, assetClassId, includeArchived]);
 
   return service ? items : undefined;
+}
+
+interface ValuationsQueryState {
+  service: CapitalService;
+  holdingId: string | undefined;
+  items: Valuation[];
+}
+
+export function useValuations(opts?: { holdingId?: string }): Valuation[] | undefined {
+  const { service, version } = useCapitalContext();
+  const holdingId = opts?.holdingId;
+  const [state, setState] = useState<ValuationsQueryState | undefined>(undefined);
+
+  useEffect(() => {
+    if (!service) {
+      return;
+    }
+    setState((prev) =>
+      prev && prev.service === service && prev.holdingId === holdingId ? prev : undefined,
+    );
+    let cancelled = false;
+    const queryOpts = holdingId !== undefined ? { holdingId } : undefined;
+    service
+      .listValuations(queryOpts)
+      .then((result) => {
+        if (!cancelled) {
+          setState({ service, holdingId, items: result });
+        }
+      })
+      .catch(() => {
+        // Błąd po unieważnieniu efektu (np. zamknięta baza przy odmontowaniu).
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [service, version, holdingId]);
+
+  return service && state && state.service === service && state.holdingId === holdingId
+    ? state.items
+    : undefined;
 }

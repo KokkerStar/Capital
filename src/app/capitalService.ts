@@ -1,30 +1,42 @@
 import {
   BASE_CURRENCY,
+  compareIsoDate,
   err,
+  isIsoDate,
   ok,
   validateAssetClass,
   validateHolding,
+  validateValuation,
   type AssetClass,
   type AssetClassInput,
   type Holding,
   type HoldingInput,
+  type IsoDate,
   type Result,
   type ValidationIssue,
+  type Valuation,
+  type ValuationInput,
 } from '../domain';
 import {
+  deleteValuation,
   getAssetClass,
   getHolding,
   listAssetClasses,
   listHoldings,
+  listValuations,
   putAssetClass,
   putHolding,
+  putValuation,
   type CapitalDatabase,
 } from '../storage';
 
 export interface AppDeps {
   now: () => string;
   newId: () => string;
+  today: () => IsoDate;
 }
+
+export type ValuationDraft = { date: IsoDate; amountMinor: number };
 
 export type CommandResult<T> = Result<T, ValidationIssue[]>;
 
@@ -38,6 +50,11 @@ export interface CapitalService {
   createHolding(input: Omit<HoldingInput, 'currency'>): Promise<CommandResult<Holding>>;
   updateHolding(id: string, input: Omit<HoldingInput, 'currency'>): Promise<CommandResult<Holding>>;
   setHoldingArchived(id: string, archived: boolean): Promise<Holding>;
+
+  listValuations(opts?: { holdingId?: string }): Promise<Valuation[]>;
+  addValuation(holdingId: string, input: ValuationDraft): Promise<CommandResult<Valuation>>;
+  updateValuation(id: string, input: ValuationDraft): Promise<CommandResult<Valuation>>;
+  deleteValuation(id: string): Promise<void>;
 }
 
 export class NotFoundError extends Error {
@@ -47,9 +64,15 @@ export class NotFoundError extends Error {
   }
 }
 
+const localToday = (): IsoDate => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 const DEFAULT_DEPS: AppDeps = {
   now: () => new Date().toISOString(),
   newId: () => crypto.randomUUID(),
+  today: localToday,
 };
 
 function nextOrder(items: ReadonlyArray<{ order: number }>): number {
@@ -93,10 +116,33 @@ async function validateHoldingWithActiveClass(
   return validation;
 }
 
+function validateValuationDraft(
+  input: ValuationDraft,
+  currency: string,
+  today: () => IsoDate,
+): Result<ValuationInput, ValidationIssue[]> {
+  const validation = validateValuation(
+    { date: input.date, amountMinor: input.amountMinor, currency },
+    { currency },
+  );
+  const isFutureDate = isIsoDate(input.date) && compareIsoDate(input.date, today()) > 0;
+
+  if (!validation.ok || isFutureDate) {
+    const issues: ValidationIssue[] = validation.ok ? [] : [...validation.error];
+    if (isFutureDate) {
+      issues.push({ field: 'date', code: 'futureDate' });
+    }
+    return err(issues);
+  }
+
+  return validation;
+}
+
 export function resolveAppDeps(deps?: Partial<AppDeps>): AppDeps {
   return {
     now: deps?.now ?? DEFAULT_DEPS.now,
     newId: deps?.newId ?? DEFAULT_DEPS.newId,
+    today: deps?.today ?? DEFAULT_DEPS.today,
   };
 }
 
@@ -237,6 +283,70 @@ export function createCapitalService(db: CapitalDatabase, deps?: Partial<AppDeps
       };
       await putHolding(db, updated);
       return updated;
+    },
+
+    async listValuations(opts) {
+      return listValuations(db, opts);
+    },
+
+    async addValuation(holdingId, input) {
+      const holding = await getHolding(db, holdingId);
+      if (!holding) {
+        throw new NotFoundError(`Holding "${holdingId}" not found`);
+      }
+
+      const assetClass = await getAssetClass(db, holding.assetClassId);
+      if (holding.archived || !assetClass || assetClass.archived) {
+        return err([{ field: 'holdingId', code: 'required' }]);
+      }
+
+      const validation = validateValuationDraft(input, holding.currency, resolvedDeps.today);
+      if (!validation.ok) {
+        return validation;
+      }
+
+      const timestamp = resolvedDeps.now();
+      const record: Valuation = {
+        id: resolvedDeps.newId(),
+        holdingId: holding.id,
+        date: validation.value.date,
+        amountMinor: validation.value.amountMinor,
+        currency: validation.value.currency,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      };
+      await putValuation(db, record);
+      return ok(record);
+    },
+
+    async updateValuation(id, input) {
+      const existing = (await listValuations(db)).find((valuation) => valuation.id === id);
+      if (!existing) {
+        throw new NotFoundError(`Valuation "${id}" not found`);
+      }
+
+      const validation = validateValuationDraft(input, existing.currency, resolvedDeps.today);
+      if (!validation.ok) {
+        return validation;
+      }
+
+      const updated: Valuation = {
+        ...existing,
+        date: validation.value.date,
+        amountMinor: validation.value.amountMinor,
+        updatedAt: resolvedDeps.now(),
+      };
+      await putValuation(db, updated);
+      return ok(updated);
+    },
+
+    async deleteValuation(id) {
+      const existing = (await listValuations(db)).find((valuation) => valuation.id === id);
+      if (!existing) {
+        throw new NotFoundError(`Valuation "${id}" not found`);
+      }
+
+      await deleteValuation(db, id);
     },
   };
 }

@@ -2,6 +2,7 @@
 export { err, ok, type Result } from './shared/result';
 export {
   BASE_CURRENCY,
+  formatAmountInput,
   formatMoney,
   isAmountMinor,
   isCurrencyCode,
@@ -10,7 +11,7 @@ export {
   type AmountParseError,
   type CurrencyCode,
 } from './shared/money';
-export { compareIsoDate, isIsoDate, type IsoDate } from './shared/dates';
+export { compareIsoDate, formatIsoDate, isIsoDate, type IsoDate } from './shared/dates';
 export { apportion } from './shared/apportion';
 export { DEFAULT_LOCALE, type AppSettings } from './shared/settings';
 
