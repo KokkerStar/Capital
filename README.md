@@ -13,6 +13,13 @@ Wymagany Node.js 26 LTS (`.nvmrc`) oraz `npm`.
 - `npm test` — testy Vitest (`node` dla `domain/` i `storage/`, `jsdom` dla `ui/` i `app/`)
 - `npm run build` — budowa wersji produkcyjnej do `dist/`
 
+## Wdrożenie
+
+Aplikacja jest publikowana na GitHub Pages pod adresem: <https://kokkerstar.github.io/Capital/>.
+
+- **Automatyczny deploy:** workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) uruchamia się przy każdym pushu na `main` (oraz ręcznie przez `workflow_dispatch`), wykonuje `npm ci`, `npm test` i `npm run build`, a następnie publikuje katalog `dist/`.
+- **Jednorazowa konfiguracja:** w ustawieniach repozytorium wybierz _Settings › Pages › Build and deployment › Source: GitHub Actions_.
+
 ## Dokumentacja
 
 - [AGENTS.md](AGENTS.md) — zasady współpracy, architektura i granice warstw

@@ -22,5 +22,11 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "eslint.config.js", "tests"]
+  "include": [
+    "vite.config.ts",
+    "pwa.config.ts",
+    "pwa-assets.config.ts",
+    "eslint.config.js",
+    "tests"
+  ]
 }
