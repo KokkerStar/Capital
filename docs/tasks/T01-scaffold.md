@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-19 · plan: [`T01-scaffold.plan.md`](T01-scaffold.plan.md)
+`done` · zmergowane na `main` 2026-12-19 (PR #3, merge `27f763f`) · plan: [`T01-scaffold.plan.md`](T01-scaffold.plan.md)
 
 ## Cel
 
