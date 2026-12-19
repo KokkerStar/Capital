@@ -1,27 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" rx="96" fill="#0f172a" />
-  <circle
-    cx="256"
-    cy="256"
-    r="136"
-    fill="none"
-    stroke="#334155"
-    stroke-width="44"
-  />
-  <path
-    d="M 256 120 A 136 136 0 1 1 138 324"
-    fill="none"
-    stroke="#10b981"
-    stroke-width="44"
-    stroke-linecap="round"
-  />
-  <path
-    d="M 138 324 A 136 136 0 0 1 256 120"
-    fill="none"
-    stroke="#38bdf8"
-    stroke-width="44"
-    stroke-linecap="round"
-    stroke-dasharray="165 300"
-  />
-  <circle cx="256" cy="256" r="36" fill="#f8fafc" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#000000"/>
+  <g fill="#ffffff">
+    <path d="M256 84 L428 172 L428 196 L84 196 L84 172 Z"/>
+    <rect x="104" y="208" width="304" height="20" rx="4"/>
+    <rect x="124" y="240" width="40" height="132" rx="6"/>
+    <rect x="200" y="240" width="40" height="132" rx="6"/>
+    <rect x="272" y="240" width="40" height="132" rx="6"/>
+    <rect x="348" y="240" width="40" height="132" rx="6"/>
+    <rect x="104" y="384" width="304" height="20" rx="4"/>
+    <rect x="84" y="416" width="344" height="24" rx="4"/>
+  </g>
+  <circle cx="256" cy="158" r="14" fill="#000000"/>
 </svg>
