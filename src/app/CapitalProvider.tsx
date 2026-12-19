@@ -184,6 +184,12 @@ export function CapitalProvider({
         await rawService.deleteValuation(id);
         bump();
       },
+      exportBackup: () => rawService.exportBackup(),
+      previewImport: (text) => rawService.previewImport(text),
+      async importBackup(file) {
+        await rawService.importBackup(file);
+        bump();
+      },
     };
   }, [rawService]);
 

@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { latestValuation } from '../domain';
+import { latestValuation, parseBackup, serializeBackup } from '../domain';
+import { makeSyntheticBackupData } from '../domain/backup/test-fixtures';
 import {
   ensureSeeded,
   listAssetClasses,
@@ -569,6 +570,99 @@ describe('capitalService', () => {
         await expect(emptyService.getSettings()).rejects.toThrow(Error);
       } finally {
         await closeAndDeleteDb(empty.db, empty.name);
+      }
+    });
+  });
+
+  describe('backup', () => {
+    it('exportBackup uses fixed now and today and produces parseable JSON', async () => {
+      const fixedNow = '2026-12-20T09:30:00.000Z';
+      const fixedToday = '2026-12-20';
+      const fixedService = createCapitalService(db, {
+        now: () => fixedNow,
+        newId: () => 'unused',
+        today: () => fixedToday,
+      });
+
+      const { fileName, json } = await fixedService.exportBackup();
+      expect(fileName).toBe('capital-backup-2026-12-20.json');
+
+      const parsed = parseBackup(json);
+      expect(parsed.ok).toBe(true);
+      if (parsed.ok) {
+        expect(parsed.value.exportedAt).toBe(fixedNow);
+        expect(parsed.value.data.assetClasses.length).toBeGreaterThan(0);
+      }
+    });
+
+    it('previewImport returns incoming and current counts without mutating db', async () => {
+      const beforeClasses = await service.listAssetClasses({ includeArchived: true });
+      const synthetic = makeSyntheticBackupData();
+      const text = serializeBackup(synthetic, '2026-12-20T10:00:00.000Z');
+
+      const preview = await service.previewImport(text);
+      expect(preview.ok).toBe(true);
+      if (preview.ok) {
+        expect(preview.value.incoming).toEqual({
+          assetClasses: 2,
+          holdings: 3,
+          valuations: 4,
+        });
+        expect(preview.value.current).toEqual({
+          assetClasses: beforeClasses.length,
+          holdings: 0,
+          valuations: 0,
+        });
+      }
+
+      const afterClasses = await service.listAssetClasses({ includeArchived: true });
+      expect(afterClasses).toEqual(beforeClasses);
+    });
+
+    it('previewImport returns err on invalid text without mutating db', async () => {
+      const beforeClasses = await service.listAssetClasses({ includeArchived: true });
+
+      const preview = await service.previewImport('nie json');
+      expect(preview.ok).toBe(false);
+      if (!preview.ok) {
+        expect(preview.error).toEqual([{ path: '', code: 'invalidJson' }]);
+      }
+
+      const afterClasses = await service.listAssetClasses({ includeArchived: true });
+      expect(afterClasses).toEqual(beforeClasses);
+    });
+
+    it('round-trips backup from database A into database B with identical data', async () => {
+      const [cls] = await service.listAssetClasses();
+      const holdingRes = await service.createHolding({
+        assetClassId: cls!.id,
+        name: 'Pozycja testowa',
+        note: 'Notatka',
+      });
+      expect(holdingRes.ok).toBe(true);
+      if (!holdingRes.ok) return;
+      await service.addValuation(holdingRes.value.id, { date: '2026-12-19', amountMinor: 250_000 });
+
+      const exportedA = await service.exportBackup();
+      const parsedA = parseBackup(exportedA.json);
+      expect(parsedA.ok).toBe(true);
+      if (!parsedA.ok) return;
+
+      const dbB = await openTestDb();
+      try {
+        await ensureSeeded(dbB.db, createDeterministicDeps());
+        const serviceB = createCapitalService(dbB.db, createDeterministicDeps());
+
+        await serviceB.importBackup(parsedA.value);
+
+        const exportedB = await serviceB.exportBackup();
+        const parsedB = parseBackup(exportedB.json);
+        expect(parsedB.ok).toBe(true);
+        if (!parsedB.ok) return;
+
+        expect(parsedB.value.data).toEqual(parsedA.value.data);
+      } finally {
+        await closeAndDeleteDb(dbB.db, dbB.name);
       }
     });
   });

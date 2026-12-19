@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto';
 import { StrictMode, type JSX } from 'react';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Valuation } from '../domain';
+import { parseBackup, serializeBackup, type Valuation } from '../domain';
+import { makeSyntheticBackupData } from '../domain/backup/test-fixtures';
 import {
   listValuations,
   openCapitalDb,
@@ -554,5 +555,55 @@ describe('CapitalProvider', () => {
     for (const call of vi.mocked(listValuations).mock.calls) {
       expect(call[1]).toBeUndefined();
     }
+  });
+
+  it('re-renders useHoldings after importBackup through context service', async () => {
+    const dbName = nextDbName();
+    let capturedService: CapitalService | undefined;
+
+    function HoldingsProbe(): JSX.Element {
+      const status = useAppStatus();
+      const holdings = useHoldings();
+      return (
+        <div>
+          <span data-testid="status">{status.state}</span>
+          <span data-testid="holdings">
+            {holdings === undefined ? 'loading' : holdings.map((h) => h.name).join(',')}
+          </span>
+          {status.state === 'ready' ? (
+            <ServiceBridge
+              onService={(service) => {
+                capturedService = service;
+              }}
+            />
+          ) : null}
+        </div>
+      );
+    }
+
+    render(
+      <CapitalProvider dbName={dbName}>
+        <HoldingsProbe />
+      </CapitalProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('status')).toHaveTextContent('ready');
+      expect(screen.getByTestId('holdings')).toHaveTextContent('');
+    });
+
+    const parsed = parseBackup(
+      serializeBackup(makeSyntheticBackupData(), '2026-12-20T10:00:00.000Z'),
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    await act(async () => {
+      await capturedService!.importBackup(parsed.value);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('holdings')).toHaveTextContent('Fundusz A,Lokata B');
+    });
   });
 });
