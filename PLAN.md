@@ -1,6 +1,6 @@
 # PLAN.md — Capital
 
-Status: **wersja wstępna (proposed)** · Architekt: Claude · do akceptacji: Dawid
+Status: **zaakceptowany 2026-12-19** · Architekt: Claude · Człowiek: Dawid
 
 ## 1. Zakres
 
@@ -33,7 +33,7 @@ Capital to aplikacja webowa PWA, local-first, łącząca podgląd portfela (alok
 | Hosting | GitHub Pages (statyczny build, base `/Capital/`) |
 | CI | GitHub Actions: lint, typecheck, test, build; deploy Pages z `main` |
 
-Konkretne wersje (Node LTS, biblioteki) ustala T01 i wpisuje do „Decyzji”.
+Node, menedżer pakietów i TypeScript: D5. Pozostałe wersje: aktualne stabilne w momencie zadania, zamrożone w `package-lock.json`.
 
 ## 3. Architektura
 
@@ -119,7 +119,7 @@ Różnice celowe względem arkusza: brak limitu 12 lat i stałej liczby wierszy;
 ## 6. Przypadki brzegowe
 
 - Portfel pusty / wszystkie wartości 0 → pulpit ze stanem pustym, bez dzielenia przez zero.
-- Wycena ujemna (np. dług) → dozwolona w danych, wykres pokazuje tylko dodatnie składniki z adnotacją; suma netto liczy wszystko. (do potwierdzenia, pytanie D6)
+- Wycena ujemna (np. dług) → dozwolona w danych, wykres pokazuje tylko dodatnie składniki z adnotacją; suma netto liczy wszystko (D6).
 - Pozycja bez wyceny → nie wchodzi do sumy, oznaczona w UI.
 - Zaokrąglenia udziałów % → suma zawsze 100,0%.
 - Import backupu z nowszym `schemaVersion` → odmowa z komunikatem; ze starszym → migracja w pamięci, potem zapis.
@@ -175,12 +175,13 @@ Format: `D<n> · data · decyzja · uzasadnienie · status`. Status `zatwierdzon
 | -- | ------- | ------ |
 | D0 | Cykl Architekt (Claude) + Budowniczy (Antigravity) + Człowiek wg `duet-workflow`; skille w `.claude/skills/` | zatwierdzona (polecenie startowe, 2026-12-19) |
 | D0a | Stack z sekcji 2; dane wyłącznie lokalnie; hosting GitHub Pages | zatwierdzona (polecenie startowe, 2026-12-19) |
-| D0b | Kwoty w groszach (int), pole `currency` od v1, miękkie usuwanie, `importBatchId` od v1 | proponowana |
-| D1 | Waluta bazowa | otwarta |
-| D2 | Wykres: po klasach / po pozycjach | otwarta |
-| D3 | Historia wycen vs tylko bieżąca wartość | otwarta (rekomendacja: historia) |
-| D4 | Biblioteka wykresów | otwarta |
-| D5 | Node LTS i menedżer pakietów | otwarta |
-| D6 | Wyceny ujemne (zobowiązania) w Etapie 1 | otwarta |
-| D7 | Język UI | otwarta |
+| D0b | Kwoty w groszach (int), pole `currency` od v1, miękkie usuwanie, `importBatchId` od v1 | zatwierdzona (2026-12-19) |
+| D1 | Waluta bazowa: **PLN**; pole `currency` w modelu od v1, bez przeliczania walut w Etapie 1 | zatwierdzona (2026-12-19) |
+| D2 | Wykres: domyślnie **po klasach**, przełącznik na widok po pozycjach | zatwierdzona (2026-12-19) |
+| D3 | **Historia wycen** (store `valuations`); bieżąca wartość = najnowsza wycena | zatwierdzona (2026-12-19) |
+| D4 | Biblioteka wykresów: **Recharts** (React 19 w peer deps) | zatwierdzona (2026-12-19) |
+| D5 | **Node 26 LTS** (`.nvmrc`: `26`), **npm**; TypeScript **6.0.x**, bo `typescript-eslint` nie wspiera jeszcze TS 7 (peer `<6.1.0`, stan 2026-12-19) | zatwierdzona (2026-12-19) |
+| D6 | Wyceny ujemne dozwolone: wchodzą do sumy netto, wykres pokazuje tylko składniki dodatnie z adnotacją | zatwierdzona (2026-12-19) |
+| D7 | Język UI: **polski**, bez i18n na start (teksty w jednym module, żeby i18n dało się dodać później) | zatwierdzona (2026-12-19) |
 | D8 | Biblioteka do XLSX w Etapie 3 | odłożona do T18 |
+| D9 | Domyślne 4 klasy: można zmieniać nazwę, kolor i kolejność oraz archiwizować; nie są specjalne w modelu | zatwierdzona (2026-12-19) |
