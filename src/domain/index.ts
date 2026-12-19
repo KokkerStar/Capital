@@ -1,2 +1,34 @@
-// Czysty TypeScript: typy, obliczenia, walidacja. Bez Reacta, bez IndexedDB, bez Date.now().
-export {};
+// Publiczne API warstwy domain/ — czysty TypeScript bez Reacta, IndexedDB ani zegara systemowego.
+export { err, ok, type Result } from './shared/result';
+export {
+  BASE_CURRENCY,
+  formatMoney,
+  isAmountMinor,
+  isCurrencyCode,
+  parseAmountInput,
+  sumMinor,
+  type AmountParseError,
+  type CurrencyCode,
+} from './shared/money';
+export { compareIsoDate, isIsoDate, type IsoDate } from './shared/dates';
+export { apportion } from './shared/apportion';
+
+export type { AssetClass, Holding, Valuation } from './capital/types';
+export { DEFAULT_ASSET_CLASSES } from './capital/defaults';
+export {
+  validateAssetClass,
+  validateHolding,
+  validateValuation,
+  type AssetClassInput,
+  type HoldingInput,
+  type ValidationCode,
+  type ValidationIssue,
+  type ValuationInput,
+} from './capital/validation';
+export {
+  buildPortfolioSnapshot,
+  latestValuation,
+  type ClassSlice,
+  type HoldingSlice,
+  type PortfolioSnapshot,
+} from './capital/portfolio';
