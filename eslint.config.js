@@ -19,7 +19,13 @@ export default defineConfig([
     },
   },
   {
-    files: ['vite.config.ts', 'eslint.config.js', 'tests/**/*.{ts,tsx}'],
+    files: [
+      'vite.config.ts',
+      'pwa.config.ts',
+      'pwa-assets.config.ts',
+      'eslint.config.js',
+      'tests/**/*.{ts,tsx}',
+    ],
     languageOptions: {
       globals: globals.node,
     },
