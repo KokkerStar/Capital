@@ -1,2 +1,24 @@
-// IndexedDB: schemat, migracje, repozytoria. Zależy tylko od domain/.
-export {};
+// Publiczne API warstwy storage/ — IndexedDB: schemat, migracje, repozytoria, seed.
+export {
+  DB_NAME,
+  SCHEMA_VERSION,
+  StorageUnavailableError,
+  openCapitalDb,
+  type CapitalDB,
+  type CapitalDatabase,
+} from './db';
+export { MIGRATIONS, runMigrations, type Migration } from './migrations';
+export {
+  deleteValuation,
+  getAssetClass,
+  getHolding,
+  getSettings,
+  listAssetClasses,
+  listHoldings,
+  listValuations,
+  putAssetClass,
+  putHolding,
+  putSettings,
+  putValuation,
+} from './repositories';
+export { ensureSeeded, type SeedDeps } from './seed';
