@@ -241,6 +241,14 @@ body {
   flex: 1 1 12rem;
 }
 
+.field-amount {
+  flex: 1 1 10rem;
+}
+
+.field-date {
+  flex: 0 1 10.5rem;
+}
+
 .field-color {
   flex: 0 0 auto;
 }
@@ -251,7 +259,8 @@ body {
   color: var(--text-muted);
 }
 
-.field input[type='text'] {
+.field input[type='text'],
+.field input[type='date'] {
   width: 100%;
   height: 2.25rem;
   padding: 0 0.625rem;
@@ -288,6 +297,16 @@ input[type='checkbox']:focus-visible {
   margin: 0;
   font-size: 0.8125rem;
   color: var(--danger);
+}
+
+.form-alert {
+  margin: 0.625rem 0 0;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--danger);
+  background: var(--danger-bg);
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-sm);
 }
 
 .form-actions {
@@ -364,6 +383,111 @@ input[type='checkbox']:focus-visible {
 .btn-danger:hover:not(:disabled) {
   background: var(--danger-bg);
   color: var(--danger);
+}
+
+.btn-danger-solid {
+  height: 2rem;
+  padding: 0 0.75rem;
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.btn-danger-solid:hover:not(:disabled) {
+  background: #991b1b;
+}
+
+.holding-valuation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.375rem;
+  margin-left: auto;
+  padding-right: 0.5rem;
+}
+
+.holding-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.value-negative {
+  color: var(--danger);
+}
+
+.holding-valuation-date,
+.holding-no-valuation {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.valuations-panel {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.valuations-history {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.valuations-history-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.valuations-history-title:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.valuations-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.valuation-item {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.valuation-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.valuation-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.valuation-date {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.valuation-amount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .empty-hint {
