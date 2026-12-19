@@ -11,11 +11,7 @@ export default defineConfig({
         test: {
           name: 'node',
           environment: 'node',
-          include: [
-            'src/domain/**/*.test.ts',
-            'src/storage/**/*.test.ts',
-            'tests/**/*.test.ts',
-          ],
+          include: ['src/domain/**/*.test.ts', 'src/storage/**/*.test.ts', 'tests/**/*.test.ts'],
         },
       },
       {
