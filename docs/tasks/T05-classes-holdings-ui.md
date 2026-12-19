@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · Architekt: Claude · 2026-12-19 · po akceptacji: plan krok po kroku w `T05-classes-holdings-ui.plan.md` (skill `writing-plans`), bo zadanie obejmuje dwie warstwy.
+`approved` · zaakceptowane przez Człowieka 2026-12-19 · plan: [`T05-classes-holdings-ui.plan.md`](T05-classes-holdings-ui.plan.md)
 
 ## Cel
 
