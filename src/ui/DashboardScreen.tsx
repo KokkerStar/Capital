@@ -42,13 +42,7 @@ export function DashboardScreen({ onGoToClasses }: { onGoToClasses: () => void }
       }
     }
 
-    const holdingNamesById = new Map<string, string>();
-    for (const holding of holdings) {
-      holdingNamesById.set(holding.id, holding.name);
-    }
-    const unvalued = snapshot.unvaluedHoldingIds
-      .map((id) => holdingNamesById.get(id))
-      .filter((name): name is string => name !== undefined);
+    const unvalued = snapshot.unvaluedHoldings.map((item) => item.name);
 
     return {
       rows: toAllocationRows(snapshot, mode),

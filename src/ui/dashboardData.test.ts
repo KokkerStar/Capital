@@ -8,7 +8,7 @@ const snapshotWithNegative: PortfolioSnapshot = {
   chartTotalMinor: 100000,
   lastValuationDate: '2026-12-19',
   hasNegative: true,
-  unvaluedHoldingIds: [],
+  unvaluedHoldings: [],
   classes: [
     {
       assetClassId: 'c1',

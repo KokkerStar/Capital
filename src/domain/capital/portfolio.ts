@@ -51,13 +51,18 @@ export interface ClassSlice {
   holdings: HoldingSlice[];
 }
 
+export interface UnvaluedHolding {
+  holdingId: string;
+  name: string;
+}
+
 export interface PortfolioSnapshot {
   currency: CurrencyCode;
   totalMinor: number;
   chartTotalMinor: number;
   lastValuationDate: IsoDate | null;
   classes: ClassSlice[];
-  unvaluedHoldingIds: string[];
+  unvaluedHoldings: UnvaluedHolding[];
   hasNegative: boolean;
 }
 
@@ -86,7 +91,7 @@ export function buildPortfolioSnapshot(input: {
     }
   }
 
-  const unvaluedHoldingIds: string[] = [];
+  const unvaluedHoldings: UnvaluedHolding[] = [];
   const allValuedAmounts: number[] = [];
   const positiveHoldingWeights: number[] = [];
   const positiveHoldingRefs: HoldingSlice[] = [];
@@ -105,7 +110,7 @@ export function buildPortfolioSnapshot(input: {
     for (const holding of classHoldings) {
       const latest = latestValuation(input.valuations, holding.id);
       if (latest === undefined) {
-        unvaluedHoldingIds.push(holding.id);
+        unvaluedHoldings.push({ holdingId: holding.id, name: holding.name });
         continue;
       }
 
@@ -182,7 +187,7 @@ export function buildPortfolioSnapshot(input: {
     chartTotalMinor,
     lastValuationDate,
     classes,
-    unvaluedHoldingIds,
+    unvaluedHoldings,
     hasNegative,
   };
 }

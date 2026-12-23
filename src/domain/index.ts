@@ -14,6 +14,7 @@ export {
 export { compareIsoDate, formatIsoDate, isIsoDate, type IsoDate } from './shared/dates';
 export { apportion } from './shared/apportion';
 export { formatShareBp } from './shared/percent';
+export { pluralPl, type PluralForms } from './shared/plural';
 export { DEFAULT_LOCALE, type AppSettings } from './shared/settings';
 
 export type { AssetClass, Holding, Valuation } from './capital/types';
@@ -34,6 +35,7 @@ export {
   type ClassSlice,
   type HoldingSlice,
   type PortfolioSnapshot,
+  type UnvaluedHolding,
 } from './capital/portfolio';
 export {
   BACKUP_FORMAT,
