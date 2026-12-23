@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, serializeBackup } from '../domain';
 import { makeSyntheticBackupData } from '../domain/backup/test-fixtures';
 import { App } from './App';
-import { texts } from './texts';
+import { formatLocalDateTime, texts } from './texts';
 
 function deleteDb(name: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -21,11 +21,19 @@ function localToday(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+describe('formatLocalDateTime', () => {
+  it('formats UTC timestamp in the given timeZone and returns null for invalid input', () => {
+    expect(formatLocalDateTime('2026-12-19T23:30:00.000Z', 'Europe/Warsaw')).toBe('20.12.2026');
+    expect(formatLocalDateTime('nie-data')).toBeNull();
+  });
+});
+
 describe('BackupScreen (via App)', () => {
   const createdDbs: string[] = [];
 
   afterEach(async () => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     cleanup();
     while (createdDbs.length > 0) {
       const name = createdDbs.pop()!;
@@ -69,7 +77,7 @@ describe('BackupScreen (via App)', () => {
     expect(revokeObjectURLSpy).toHaveBeenCalledWith('blob:mock-url');
   });
 
-  it('shows preview with counts after uploading valid file without changing data until confirmed', async () => {
+  it('shows preview with pluralized counts after uploading valid file without changing data until confirmed', async () => {
     const { user } = await renderBackupScreen();
     const synthetic = makeSyntheticBackupData();
     const json = serializeBackup(synthetic, '2026-12-20T10:00:00.000Z');
@@ -79,16 +87,49 @@ describe('BackupScreen (via App)', () => {
     await user.upload(input, file);
 
     expect(
-      await screen.findByText(/Kopia z dnia 20\.12\.2026: 2 klas, 3 pozycji, 4 wycen\./),
+      await screen.findByText(/Kopia z dnia 20\.12\.2026: 2 klasy, 3 pozycje, 4 wyceny\./),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Wczytanie zastąpi wszystkie obecne dane \(4 klas, 0 pozycji, 0 wycen\)\./),
+      screen.getByText(/Wczytanie zastąpi wszystkie obecne dane \(4 klasy, 0 pozycji, 0 wycen\)\./),
     ).toBeInTheDocument();
 
     // Dane w aplikacji nie zostały jeszcze zmienione
     await user.click(screen.getByRole('button', { name: texts.navClasses }));
     expect(await screen.findByRole('heading', { name: 'Akcje' })).toBeInTheDocument();
     expect(screen.queryByText('Fundusz A')).not.toBeInTheDocument();
+  });
+
+  it('pluralizes 1 class, 2 holdings, 5 valuations correctly in preview (C3)', async () => {
+    const { user } = await renderBackupScreen();
+    const base = makeSyntheticBackupData();
+    const oneClass = base.assetClasses[0]!;
+    const twoHoldings = base.holdings
+      .filter((h) => h.assetClassId === oneClass.id)
+      .slice(0, 2)
+      .map((h) => ({ ...h, assetClassId: oneClass.id }));
+    const fiveValuations = Array.from({ length: 5 }, (_, idx) => ({
+      id: `v-${idx}`,
+      holdingId: twoHoldings[0]!.id,
+      date: `2026-12-0${idx + 1}`,
+      amountMinor: 10000 + idx * 100,
+      currency: 'PLN' as const,
+      createdAt: '2026-12-10T10:00:00.000Z',
+      updatedAt: '2026-12-10T10:00:00.000Z',
+    }));
+    const json = serializeBackup(
+      {
+        settings: base.settings,
+        assetClasses: [oneClass],
+        holdings: twoHoldings,
+        valuations: fiveValuations,
+      },
+      '2026-12-20T10:00:00.000Z',
+    );
+    const file = new File([json], 'kopia-1-2-5.json', { type: 'application/json' });
+
+    await user.upload(screen.getByLabelText(texts.importFileLabel), file);
+
+    expect(await screen.findByText(/1 klasa, 2 pozycje, 5 wycen/)).toBeInTheDocument();
   });
 
   it('replaces data on confirm and shows restored holdings in Klasy i pozycje', async () => {
@@ -138,7 +179,7 @@ describe('BackupScreen (via App)', () => {
     expect(alert).toHaveTextContent('Plik nie jest poprawnym plikiem JSON.');
   });
 
-  it('caps error list at 10 items and shows remaining count for 12 invalid amounts', async () => {
+  it('caps error list at 10 items and shows pluralized remaining count for 12 invalid amounts', async () => {
     const { user } = await renderBackupScreen();
     const base = makeSyntheticBackupData();
     const valuations = Array.from({ length: 12 }, (_, idx) => ({
@@ -168,7 +209,7 @@ describe('BackupScreen (via App)', () => {
     const alert = await screen.findByRole('alert');
     const items = within(alert).getAllByRole('listitem');
     expect(items).toHaveLength(10);
-    expect(alert).toHaveTextContent('…i jeszcze 2 problemów');
+    expect(alert).toHaveTextContent('…i jeszcze 2 problemy');
   });
 
   it('rejects files larger than 10 MB without reading file text', async () => {
@@ -183,5 +224,28 @@ describe('BackupScreen (via App)', () => {
     expect(alert).toHaveTextContent(texts.importErrorTitle);
     expect(alert).toHaveTextContent('Plik jest za duży (maks. 10 MB).');
     expect(textSpy).not.toHaveBeenCalled();
+  });
+
+  it('requests persistent storage on button click and shows persisted message when granted (D1)', async () => {
+    const persistMock = vi.fn(async () => true);
+    const persistedMock = vi.fn(async () => false);
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      storage: {
+        persisted: persistedMock,
+        persist: persistMock,
+      },
+    });
+
+    const { user } = await renderBackupScreen();
+
+    expect(persistMock).not.toHaveBeenCalled();
+    const protectBtn = await screen.findByRole('button', {
+      name: texts.persistenceRequestButton,
+    });
+    await user.click(protectBtn);
+
+    expect(persistMock).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(texts.persistencePersisted)).toBeInTheDocument();
   });
 });

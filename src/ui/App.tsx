@@ -11,37 +11,41 @@ function AppContent(): JSX.Element {
   const status = useAppStatus();
   const [view, setView] = useState<AppView>('dashboard');
 
+  const isOutdated = status.state === 'error' && status.reason === 'outdated';
+
   return (
     <main className="app">
       <header className="app-header">
         <h1>{texts.appTitle}</h1>
       </header>
-      <nav className="app-nav" aria-label={texts.navLabel}>
-        <button
-          type="button"
-          className={`nav-btn${view === 'dashboard' ? ' nav-btn-active' : ''}`}
-          aria-current={view === 'dashboard' ? 'page' : undefined}
-          onClick={() => setView('dashboard')}
-        >
-          {texts.navDashboard}
-        </button>
-        <button
-          type="button"
-          className={`nav-btn${view === 'classes' ? ' nav-btn-active' : ''}`}
-          aria-current={view === 'classes' ? 'page' : undefined}
-          onClick={() => setView('classes')}
-        >
-          {texts.navClasses}
-        </button>
-        <button
-          type="button"
-          className={`nav-btn${view === 'backup' ? ' nav-btn-active' : ''}`}
-          aria-current={view === 'backup' ? 'page' : undefined}
-          onClick={() => setView('backup')}
-        >
-          {texts.navBackup}
-        </button>
-      </nav>
+      {!isOutdated ? (
+        <nav className="app-nav" aria-label={texts.navLabel}>
+          <button
+            type="button"
+            className={`nav-btn${view === 'dashboard' ? ' nav-btn-active' : ''}`}
+            aria-current={view === 'dashboard' ? 'page' : undefined}
+            onClick={() => setView('dashboard')}
+          >
+            {texts.navDashboard}
+          </button>
+          <button
+            type="button"
+            className={`nav-btn${view === 'classes' ? ' nav-btn-active' : ''}`}
+            aria-current={view === 'classes' ? 'page' : undefined}
+            onClick={() => setView('classes')}
+          >
+            {texts.navClasses}
+          </button>
+          <button
+            type="button"
+            className={`nav-btn${view === 'backup' ? ' nav-btn-active' : ''}`}
+            aria-current={view === 'backup' ? 'page' : undefined}
+            onClick={() => setView('backup')}
+          >
+            {texts.navBackup}
+          </button>
+        </nav>
+      ) : null}
       {status.state === 'loading' ? (
         <p className="status-message" role="status">
           {texts.loading}
@@ -49,7 +53,11 @@ function AppContent(): JSX.Element {
       ) : null}
       {status.state === 'error' ? (
         <p className="status-message status-error" role="alert">
-          {status.reason === 'storageUnavailable' ? texts.storageUnavailable : texts.unknownError}
+          {status.reason === 'storageUnavailable'
+            ? texts.storageUnavailable
+            : status.reason === 'outdated'
+              ? texts.outdatedError
+              : texts.unknownError}
         </p>
       ) : null}
       {status.state === 'ready' && view === 'dashboard' ? (

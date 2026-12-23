@@ -1,4 +1,4 @@
-import type { AmountParseError, BackupIssue, ValidationCode } from '../domain';
+import { pluralPl, type AmountParseError, type BackupIssue, type ValidationCode } from '../domain';
 
 export const DEFAULT_CLASS_COLOR = '#64748b';
 
@@ -7,6 +7,7 @@ export const texts = {
   loading: 'Wczytywanie…',
   storageUnavailable:
     'Ta przeglądarka nie pozwala zapisywać danych lokalnie (np. w trybie prywatnym). Otwórz Capital w zwykłym oknie.',
+  outdatedError: 'Capital otwarto w nowszej wersji w innej karcie. Odśwież stronę, żeby dalej pracować.',
   unknownError: 'Coś poszło nie tak. Odśwież stronę.',
   commandError: 'Nie udało się zapisać zmian. Odśwież stronę i spróbuj ponownie.',
 
@@ -27,6 +28,13 @@ export const texts = {
   replaceDataButton: 'Zastąp dane',
   downloadCurrentFirstButton: 'Najpierw pobierz obecne dane',
   importSuccess: 'Dane przywrócone z kopii.',
+  persistenceSectionTitle: 'Przechowywanie danych',
+  persistencePersisted: 'Przeglądarka nie usunie Twoich danych automatycznie.',
+  persistenceNotPersisted:
+    'Przeglądarka może usunąć dane, gdy zabraknie miejsca. Regularnie pobieraj kopię.',
+  persistenceUnsupported: 'Regularnie pobieraj kopię zapasową swoich danych.',
+  persistenceRequestButton: 'Chroń dane przed automatycznym usunięciem',
+  persistenceDenied: 'Przeglądarka nie zgodziła się. Pobieraj kopię regularnie.',
 
   dashboardTitle: 'Pulpit',
   netCapitalLabel: 'Kapitał netto',
@@ -192,15 +200,44 @@ export function backupIssueMessage(issue: BackupIssue): string {
   }
 }
 
+const PROBLEM_FORMS = { one: 'problem', few: 'problemy', many: 'problemów' } as const;
+const CLASS_FORMS = { one: 'klasa', few: 'klasy', many: 'klas' } as const;
+const HOLDING_FORMS = { one: 'pozycja', few: 'pozycje', many: 'pozycji' } as const;
+const VALUATION_FORMS = { one: 'wycena', few: 'wyceny', many: 'wycen' } as const;
+
+function formatBackupCounts(counts: {
+  assetClasses: number;
+  holdings: number;
+  valuations: number;
+}): string {
+  return `${pluralPl(counts.assetClasses, CLASS_FORMS)}, ${pluralPl(counts.holdings, HOLDING_FORMS)}, ${pluralPl(counts.valuations, VALUATION_FORMS)}`;
+}
+
 export function backupMoreIssuesText(count: number): string {
-  return `…i jeszcze ${count} problemów`;
+  return `…i jeszcze ${pluralPl(count, PROBLEM_FORMS)}`;
+}
+
+export function formatLocalDateTime(iso: string, timeZone?: string): string | null {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+  return new Intl.DateTimeFormat('pl-PL', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone,
+  }).format(parsed);
 }
 
 export function backupPreviewSummary(
-  formattedDate: string,
+  formattedDate: string | null,
   counts: { assetClasses: number; holdings: number; valuations: number },
 ): string {
-  return `Kopia z dnia ${formattedDate}: ${counts.assetClasses} klas, ${counts.holdings} pozycji, ${counts.valuations} wycen.`;
+  const summaryCounts = formatBackupCounts(counts);
+  return formattedDate
+    ? `Kopia z dnia ${formattedDate}: ${summaryCounts}.`
+    : `Kopia: ${summaryCounts}.`;
 }
 
 export function backupPreviewWarning(counts: {
@@ -208,5 +245,5 @@ export function backupPreviewWarning(counts: {
   holdings: number;
   valuations: number;
 }): string {
-  return `Wczytanie zastąpi wszystkie obecne dane (${counts.assetClasses} klas, ${counts.holdings} pozycji, ${counts.valuations} wycen).`;
+  return `Wczytanie zastąpi wszystkie obecne dane (${formatBackupCounts(counts)}).`;
 }
