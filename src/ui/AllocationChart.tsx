@@ -8,7 +8,7 @@ export function AllocationChart({ rows }: { rows: readonly AllocationRow[] }): J
   const chartRows = rows.filter((row) => row.inChart);
 
   return (
-    <div className="allocation-chart" aria-hidden="true">
+    <div className="allocation-chart" aria-hidden="true" data-testid="allocation-chart">
       <PieChart width={CHART_SIZE} height={CHART_SIZE}>
         <Pie
           data={chartRows}
@@ -29,3 +29,5 @@ export function AllocationChart({ rows }: { rows: readonly AllocationRow[] }): J
     </div>
   );
 }
+
+export default AllocationChart;

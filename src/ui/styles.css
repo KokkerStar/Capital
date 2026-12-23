@@ -716,7 +716,8 @@ input[type='checkbox']:focus-visible {
   gap: 1.5rem;
 }
 
-.allocation-chart {
+.allocation-chart,
+.allocation-chart-placeholder {
   flex: 0 0 240px;
   width: 240px;
   height: 240px;

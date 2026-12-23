@@ -21,15 +21,17 @@ vi.mock('../app/capitalService', async (importOriginal) => {
       const base = actual.createCapitalService(...args);
       return {
         ...base,
-        listValuations: (...callArgs) => {
+        listValuations: (...callArgs: Parameters<CapitalService['listValuations']>) => {
           listValuationsSpy(...callArgs);
           return base.listValuations(...callArgs);
         },
-        setAssetClassArchived: (...callArgs) =>
+        setAssetClassArchived: (
+          ...callArgs: Parameters<CapitalService['setAssetClassArchived']>
+        ) =>
           serviceOverrides.current.setAssetClassArchived
             ? serviceOverrides.current.setAssetClassArchived(...callArgs)
             : base.setAssetClassArchived(...callArgs),
-        updateHolding: (...callArgs) =>
+        updateHolding: (...callArgs: Parameters<CapitalService['updateHolding']>) =>
           serviceOverrides.current.updateHolding
             ? serviceOverrides.current.updateHolding(...callArgs)
             : base.updateHolding(...callArgs),

@@ -1,9 +1,10 @@
-import { useId, useMemo, useState, type JSX } from 'react';
+import { lazy, Suspense, useId, useMemo, useState, type JSX } from 'react';
 import { formatIsoDate, formatMoney, formatShareBp } from '../domain';
-import { useHoldings, usePortfolioSnapshot } from '../app';
-import { AllocationChart } from './AllocationChart';
+import { usePortfolioSnapshot } from '../app';
 import { toAllocationRows, type AllocationMode } from './dashboardData';
 import { lastValuationText, texts, unvaluedHoldingsText } from './texts';
+
+const AllocationChart = lazy(() => import('./AllocationChart'));
 
 interface NegativeHoldingRow {
   holdingId: string;
@@ -13,14 +14,15 @@ interface NegativeHoldingRow {
 }
 
 export function DashboardScreen({ onGoToClasses }: { onGoToClasses: () => void }): JSX.Element {
-  const snapshot = usePortfolioSnapshot();
-  const holdings = useHoldings();
+  const snapshotState = usePortfolioSnapshot();
   const [mode, setMode] = useState<AllocationMode>('classes');
   const modeGroupLabelId = useId();
   const modeRadioName = useId();
 
+  const snapshot = snapshotState.state === 'ready' ? snapshotState.snapshot : null;
+
   const { rows, negativeHoldings, unvaluedNames } = useMemo(() => {
-    if (!snapshot || !holdings) {
+    if (!snapshot) {
       return {
         rows: [],
         negativeHoldings: [] as NegativeHoldingRow[],
@@ -49,9 +51,9 @@ export function DashboardScreen({ onGoToClasses }: { onGoToClasses: () => void }
       negativeHoldings: negs,
       unvaluedNames: unvalued,
     };
-  }, [snapshot, holdings, mode]);
+  }, [snapshot, mode]);
 
-  if (snapshot === undefined || holdings === undefined) {
+  if (snapshotState.state === 'loading') {
     return (
       <p className="status-message" role="status">
         {texts.loading}
@@ -59,7 +61,16 @@ export function DashboardScreen({ onGoToClasses }: { onGoToClasses: () => void }
     );
   }
 
-  const hasChartData = snapshot.chartTotalMinor > 0;
+  if (snapshotState.state === 'error') {
+    return (
+      <p className="status-message status-error" role="alert">
+        {texts.unknownError}
+      </p>
+    );
+  }
+
+  const readySnapshot = snapshotState.snapshot;
+  const hasChartData = readySnapshot.chartTotalMinor > 0;
   const hasOutsideChart = negativeHoldings.length > 0 || unvaluedNames.length > 0;
   const tableCaption =
     mode === 'classes' ? texts.allocationByClassesCaption : texts.allocationByHoldingsCaption;
@@ -73,14 +84,14 @@ export function DashboardScreen({ onGoToClasses }: { onGoToClasses: () => void }
       <div className="dashboard-summary-card">
         <p className="summary-label">{texts.netCapitalLabel}</p>
         <p
-          className={`summary-value${snapshot.totalMinor < 0 ? ' value-negative' : ''}`}
+          className={`summary-value${readySnapshot.totalMinor < 0 ? ' value-negative' : ''}`}
           data-testid="net-capital"
         >
-          {formatMoney(snapshot.totalMinor, snapshot.currency)}
+          {formatMoney(readySnapshot.totalMinor, readySnapshot.currency)}
         </p>
         <p className="summary-date">
-          {snapshot.lastValuationDate
-            ? lastValuationText(formatIsoDate(snapshot.lastValuationDate))
+          {readySnapshot.lastValuationDate
+            ? lastValuationText(formatIsoDate(readySnapshot.lastValuationDate))
             : texts.noValuationsYet}
         </p>
       </div>
@@ -120,7 +131,11 @@ export function DashboardScreen({ onGoToClasses }: { onGoToClasses: () => void }
           </div>
 
           <div className="allocation-body">
-            <AllocationChart rows={rows} />
+            <Suspense
+              fallback={<div className="allocation-chart-placeholder" aria-hidden="true" />}
+            >
+              <AllocationChart rows={rows} />
+            </Suspense>
 
             <div className="allocation-table-wrap">
               <table className="allocation-table">
@@ -150,7 +165,7 @@ export function DashboardScreen({ onGoToClasses }: { onGoToClasses: () => void }
                         </span>
                       </td>
                       <td className={`col-num${row.valueMinor < 0 ? ' value-negative' : ''}`}>
-                        {formatMoney(row.valueMinor, snapshot.currency)}
+                        {formatMoney(row.valueMinor, readySnapshot.currency)}
                       </td>
                       <td className="col-num">
                         {row.inChart ? formatShareBp(row.shareBp) : texts.shareDash}
@@ -187,7 +202,7 @@ export function DashboardScreen({ onGoToClasses }: { onGoToClasses: () => void }
                       <span className="class-badge">{item.className}</span>
                     </div>
                     <span className="holding-value value-negative">
-                      {formatMoney(item.valueMinor, snapshot.currency)}
+                      {formatMoney(item.valueMinor, readySnapshot.currency)}
                     </span>
                   </li>
                 ))}
