@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · czeka na akceptację Człowieka (razem z decyzją D14 w [`PLAN.md`](../../PLAN.md) §8) · bez osobnego planu (tylko warstwa `domain/`)
+`approved` · zaakceptowane przez Człowieka 2026-12-23 (razem z D14) · bez osobnego planu (tylko warstwa `domain/`)
 
 ## Cel
 
@@ -10,7 +10,7 @@ Pierwszy klocek Etapu 2: czysta warstwa `src/domain/budget/` z typami budżetu, 
 
 ## Kontekst
 
-- [`PLAN.md`](../../PLAN.md): §4 „Etap 2 (schemat v2)”, §5 reguły 4 i 5, §8 D0b, D1, D7, **D14 (proponowana w tym PR)**.
+- [`PLAN.md`](../../PLAN.md): §4 „Etap 2 (schemat v2)”, §5 reguły 4 i 5, §8 D0b, D1, D7, **D14**.
 - [`AGENTS.md`](../../AGENTS.md): domena bez Reacta, IndexedDB i `Date.now()`; kwoty w groszach.
 - Na `main`: `src/domain/shared/` (`Result`, `isIsoDate`, `compareIsoDate`, `isAmountMinor`, `BASE_CURRENCY`, `CurrencyCode`), wzorzec walidacji z `src/domain/capital/validation.ts` (`ValidationIssue`, limity długości nazw).
 - `Budget Plan.xlsx` to tylko referencja struktury. Nazwy kategorii z arkusza nie trafiają do kodu ani testów; testy używają nazw syntetycznych („Wpływ A”, „Wydatek B”).
