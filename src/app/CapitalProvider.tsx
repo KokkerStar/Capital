@@ -31,7 +31,12 @@ import {
 export type AppStatus =
   | { state: 'loading' }
   | { state: 'ready' }
-  | { state: 'error'; reason: 'storageUnavailable' | 'unknown' };
+  | { state: 'error'; reason: 'storageUnavailable' | 'outdated' | 'unknown' };
+
+export type SnapshotState =
+  | { state: 'loading' }
+  | { state: 'ready'; snapshot: PortfolioSnapshot }
+  | { state: 'error' };
 
 interface CapitalContextValue {
   status: AppStatus;
@@ -80,7 +85,14 @@ export function CapitalProvider({
 
     async function init(): Promise<void> {
       try {
-        const db = await openCapitalDb(dbName !== undefined ? { name: dbName } : undefined);
+        const db = await openCapitalDb({
+          ...(dbName !== undefined ? { name: dbName } : {}),
+          onBlocking: () => {
+            if (!disposed) {
+              setStatus({ state: 'error', reason: 'outdated' });
+            }
+          },
+        });
         if (disposed) {
           db.close();
           return;
@@ -217,21 +229,32 @@ export function useCapitalService(): CapitalService {
   return service;
 }
 
+interface AssetClassesQueryState {
+  service: CapitalService;
+  includeArchived: boolean;
+  items: AssetClass[];
+}
+
 export function useAssetClasses(opts?: { includeArchived?: boolean }): AssetClass[] | undefined {
   const { service, version } = useCapitalContext();
   const includeArchived = opts?.includeArchived ?? false;
-  const [items, setItems] = useState<AssetClass[] | undefined>(undefined);
+  const [state, setState] = useState<AssetClassesQueryState | undefined>(undefined);
 
   useEffect(() => {
     if (!service) {
       return;
     }
+    setState((prev) =>
+      prev && prev.service === service && prev.includeArchived === includeArchived
+        ? prev
+        : undefined,
+    );
     let cancelled = false;
     service
       .listAssetClasses({ includeArchived })
       .then((result) => {
         if (!cancelled) {
-          setItems(result);
+          setState({ service, includeArchived, items: result });
         }
       })
       .catch(() => {
@@ -242,7 +265,16 @@ export function useAssetClasses(opts?: { includeArchived?: boolean }): AssetClas
     };
   }, [service, version, includeArchived]);
 
-  return service ? items : undefined;
+  return service && state && state.service === service && state.includeArchived === includeArchived
+    ? state.items
+    : undefined;
+}
+
+interface HoldingsQueryState {
+  service: CapitalService;
+  assetClassId: string | undefined;
+  includeArchived: boolean;
+  items: Holding[];
 }
 
 export function useHoldings(opts?: {
@@ -252,12 +284,20 @@ export function useHoldings(opts?: {
   const { service, version } = useCapitalContext();
   const assetClassId = opts?.assetClassId;
   const includeArchived = opts?.includeArchived ?? false;
-  const [items, setItems] = useState<Holding[] | undefined>(undefined);
+  const [state, setState] = useState<HoldingsQueryState | undefined>(undefined);
 
   useEffect(() => {
     if (!service) {
       return;
     }
+    setState((prev) =>
+      prev &&
+      prev.service === service &&
+      prev.assetClassId === assetClassId &&
+      prev.includeArchived === includeArchived
+        ? prev
+        : undefined,
+    );
     let cancelled = false;
     const queryOpts =
       assetClassId !== undefined ? { assetClassId, includeArchived } : { includeArchived };
@@ -265,7 +305,7 @@ export function useHoldings(opts?: {
       .listHoldings(queryOpts)
       .then((result) => {
         if (!cancelled) {
-          setItems(result);
+          setState({ service, assetClassId, includeArchived, items: result });
         }
       })
       .catch(() => {
@@ -276,7 +316,13 @@ export function useHoldings(opts?: {
     };
   }, [service, version, assetClassId, includeArchived]);
 
-  return service ? items : undefined;
+  return service &&
+    state &&
+    state.service === service &&
+    state.assetClassId === assetClassId &&
+    state.includeArchived === includeArchived
+    ? state.items
+    : undefined;
 }
 
 interface ValuationsQueryState {
@@ -319,14 +365,20 @@ export function useValuations(opts?: { holdingId?: string }): Valuation[] | unde
     : undefined;
 }
 
-export function usePortfolioSnapshot(): PortfolioSnapshot | undefined {
+interface SnapshotQueryState {
+  service: CapitalService;
+  result: SnapshotState;
+}
+
+export function usePortfolioSnapshot(): SnapshotState {
   const { service, version } = useCapitalContext();
-  const [snapshot, setSnapshot] = useState<PortfolioSnapshot | undefined>(undefined);
+  const [state, setState] = useState<SnapshotQueryState | undefined>(undefined);
 
   useEffect(() => {
     if (!service) {
       return;
     }
+    setState((prev) => (prev && prev.service === service ? prev : undefined));
     let cancelled = false;
     Promise.all([
       service.listAssetClasses({ includeArchived: true }),
@@ -336,20 +388,18 @@ export function usePortfolioSnapshot(): PortfolioSnapshot | undefined {
     ])
       .then(([assetClasses, holdings, valuations, settings]) => {
         if (!cancelled) {
-          setSnapshot(
-            buildPortfolioSnapshot({
-              assetClasses,
-              holdings,
-              valuations,
-              currency: settings.baseCurrency,
-            }),
-          );
+          const snapshot = buildPortfolioSnapshot({
+            assetClasses,
+            holdings,
+            valuations,
+            currency: settings.baseCurrency,
+          });
+          setState({ service, result: { state: 'ready', snapshot } });
         }
       })
-      .catch((error: unknown) => {
+      .catch(() => {
         if (!cancelled) {
-          console.error(error);
-          setSnapshot(undefined);
+          setState({ service, result: { state: 'error' } });
         }
       });
     return () => {
@@ -357,5 +407,8 @@ export function usePortfolioSnapshot(): PortfolioSnapshot | undefined {
     };
   }, [service, version]);
 
-  return service ? snapshot : undefined;
+  if (!service || !state || state.service !== service) {
+    return { state: 'loading' };
+  }
+  return state.result;
 }

@@ -2,11 +2,12 @@ import 'fake-indexeddb/auto';
 import { StrictMode, type JSX } from 'react';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { parseBackup, serializeBackup, type Valuation } from '../domain';
+import { parseBackup, serializeBackup, type Holding, type Valuation } from '../domain';
 import { makeSyntheticBackupData } from '../domain/backup/test-fixtures';
 import {
   listValuations,
   openCapitalDb,
+  SCHEMA_VERSION,
   StorageUnavailableError,
   type CapitalDatabase,
 } from '../storage';
@@ -498,12 +499,14 @@ describe('CapitalProvider', () => {
 
     function SnapshotProbe(): JSX.Element {
       const status = useAppStatus();
-      const snapshot = usePortfolioSnapshot();
+      const snapshotState = usePortfolioSnapshot();
       return (
         <div>
           <span data-testid="status">{status.state}</span>
           <span data-testid="total">
-            {snapshot === undefined ? 'loading' : String(snapshot.totalMinor)}
+            {snapshotState.state === 'ready'
+              ? String(snapshotState.snapshot.totalMinor)
+              : snapshotState.state}
           </span>
           {status.state === 'ready' ? (
             <ServiceBridge
@@ -605,5 +608,140 @@ describe('CapitalProvider', () => {
     await waitFor(() => {
       expect(screen.getByTestId('holdings')).toHaveTextContent('Fundusz A,Lokata B');
     });
+  });
+
+  it('reports error/outdated when another connection upgrades the database version (A2)', async () => {
+    const dbName = nextDbName();
+
+    render(
+      <CapitalProvider dbName={dbName}>
+        <Probe />
+      </CapitalProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('status')).toHaveTextContent('ready');
+    });
+
+    const upgradeRequest = globalThis.indexedDB.open(dbName, SCHEMA_VERSION + 1);
+    const upgradedDb = await new Promise<IDBDatabase>((resolve, reject) => {
+      upgradeRequest.onblocked = () => reject(new Error('Upgrade should not stay blocked'));
+      upgradeRequest.onerror = () => reject(upgradeRequest.error);
+      upgradeRequest.onsuccess = () => resolve(upgradeRequest.result);
+    });
+    upgradedDb.close();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('status')).toHaveTextContent('error:outdated');
+    });
+  });
+
+  it('returns { state: "error" } from usePortfolioSnapshot without console.error when listValuations rejects (A3)', async () => {
+    const dbName = nextDbName();
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(listValuations).mockRejectedValueOnce(new Error('read failed'));
+
+    function SnapshotErrorProbe(): JSX.Element {
+      const snapshotState = usePortfolioSnapshot();
+      return <span data-testid="snapshot-state">{snapshotState.state}</span>;
+    }
+
+    try {
+      render(
+        <CapitalProvider dbName={dbName}>
+          <SnapshotErrorProbe />
+        </CapitalProvider>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('snapshot-state')).toHaveTextContent('error');
+      });
+      expect(errorSpy).not.toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('returns undefined before loading new holdings when assetClassId changes in useHoldings (A4)', async () => {
+    const dbName = nextDbName();
+    let capturedService: CapitalService | undefined;
+    const snapshots: Array<{ assetClassId: string; holdings: Holding[] | undefined }> = [];
+
+    function SwitchHoldingsProbe({ assetClassId }: { assetClassId: string }): JSX.Element {
+      const status = useAppStatus();
+      const holdings = useHoldings({ assetClassId });
+      snapshots.push({ assetClassId, holdings });
+      return (
+        <div>
+          <span data-testid="status">{status.state}</span>
+          <span data-testid="holdings">
+            {holdings === undefined ? 'loading' : holdings.map((h) => h.name).join(',')}
+          </span>
+          {status.state === 'ready' ? (
+            <ServiceBridge
+              onService={(service) => {
+                capturedService = service;
+              }}
+            />
+          ) : null}
+        </div>
+      );
+    }
+
+    const { rerender } = render(
+      <CapitalProvider dbName={dbName}>
+        <SwitchHoldingsProbe assetClassId="placeholder" />
+      </CapitalProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('status')).toHaveTextContent('ready');
+    });
+
+    let classA = '';
+    let classB = '';
+    await act(async () => {
+      const classes = await capturedService!.listAssetClasses();
+      classA = classes[0]!.id;
+      classB = classes[1]!.id;
+      await capturedService!.createHolding({ assetClassId: classA, name: 'Pozycja A' });
+      await capturedService!.createHolding({ assetClassId: classB, name: 'Pozycja B' });
+    });
+
+    rerender(
+      <CapitalProvider dbName={dbName}>
+        <SwitchHoldingsProbe assetClassId={classA} />
+      </CapitalProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('holdings')).toHaveTextContent('Pozycja A');
+    });
+
+    const beforeSwitchIndex = snapshots.length;
+
+    rerender(
+      <CapitalProvider dbName={dbName}>
+        <SwitchHoldingsProbe assetClassId={classB} />
+      </CapitalProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('holdings')).toHaveTextContent('Pozycja B');
+    });
+
+    const afterSwitch = snapshots
+      .slice(beforeSwitchIndex)
+      .filter((s) => s.assetClassId === classB);
+    expect(afterSwitch.length).toBeGreaterThanOrEqual(2);
+    expect(afterSwitch[0]?.holdings).toBeUndefined();
+    for (const entry of afterSwitch) {
+      if (entry.holdings !== undefined) {
+        expect(entry.holdings.every((h) => h.assetClassId === classB)).toBe(true);
+      }
+    }
+    expect(afterSwitch[afterSwitch.length - 1]?.holdings?.map((h) => h.name)).toEqual([
+      'Pozycja B',
+    ]);
   });
 });
