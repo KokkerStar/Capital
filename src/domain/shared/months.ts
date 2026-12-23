@@ -1,9 +1,8 @@
-import { isIsoDate, isLeapYear, type IsoDate } from './dates';
+import { DAYS_IN_MONTH, isIsoDate, isLeapYear, type IsoDate } from './dates';
 
 export type IsoMonth = string;
 
 const ISO_MONTH_RE = /^(\d{4})-(\d{2})$/;
-const DAYS_IN_MONTH = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 export function isIsoMonth(value: string): boolean {
   const match = ISO_MONTH_RE.exec(value);
