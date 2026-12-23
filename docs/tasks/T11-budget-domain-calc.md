@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · czeka na akceptację Człowieka (razem z decyzją D15 w [`PLAN.md`](../../PLAN.md) §8) · bez osobnego planu (tylko warstwa `domain/`)
+`approved` · zaakceptowane przez Człowieka 2026-12-23 (razem z D15) · bez osobnego planu (tylko warstwa `domain/`)
 
 ## Cel
 
@@ -10,7 +10,7 @@ Komplet czystych obliczeń budżetu, z których skorzystają ekrany planu (T14) 
 
 ## Kontekst
 
-- [`PLAN.md`](../../PLAN.md): §5 reguły 1–3, 6–10 (reguła 4 „agregacje okresów używają daty efektywnej”), §8 D14, **D15 (proponowana w tym PR)**.
+- [`PLAN.md`](../../PLAN.md): §5 reguły 1–3, 6–10 (reguła 4 „agregacje okresów używają daty efektywnej”), §8 D14, **D15**.
 - Na `main` (T10): `src/domain/budget/` (`BudgetCategory`, `BudgetPlanEntry`, `Transaction`, `BudgetSettings`, `effectiveDate`), `src/domain/shared/months.ts` (`IsoMonth`, `addMonths`, `daysInMonth`, `monthOf`, `firstDayOf`), `sumMinor`, `compareIsoDate`.
 - Uwaga z review T10: `months.ts` i `dates.ts` mają osobne kopie `DAYS_IN_MONTH`. Przy okazji tego zadania zostaje jedna, w `dates.ts`.
 - Poza zakresem: storage v2 (T12), UI (T13+), powiązanie z kapitałem (reguła 11, T16).
