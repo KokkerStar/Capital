@@ -1,6 +1,19 @@
 import { useId, useMemo, useState, type JSX } from 'react';
-import { err, type AssetClass, type AssetClassInput, type Holding } from '../domain';
-import { useAssetClasses, useCapitalService, useHoldings, type CommandResult } from '../app';
+import {
+  err,
+  latestValuation,
+  type AssetClass,
+  type AssetClassInput,
+  type Holding,
+  type Valuation,
+} from '../domain';
+import {
+  useAssetClasses,
+  useCapitalService,
+  useHoldings,
+  useValuations,
+  type CommandResult,
+} from '../app';
 import { ArchivedSection } from './ArchivedSection';
 import { AssetClassForm } from './AssetClassForm';
 import { AssetClassItem } from './AssetClassItem';
@@ -10,6 +23,7 @@ export function ClassesScreen(): JSX.Element {
   const service = useCapitalService();
   const allClasses = useAssetClasses({ includeArchived: true });
   const allHoldings = useHoldings({ includeArchived: true });
+  const allValuations = useValuations();
   const [showArchived, setShowArchived] = useState(false);
   const [createClassFailed, setCreateClassFailed] = useState(false);
   const showArchivedId = useId();
@@ -20,9 +34,11 @@ export function ClassesScreen(): JSX.Element {
     activeHoldingsByClass,
     archivedHoldings,
     classNamesById,
+    latestByHolding,
   } = useMemo(() => {
     const classes = allClasses ?? [];
     const holdings = allHoldings ?? [];
+    const valuations = allValuations ?? [];
 
     const activeCls = classes.filter((c) => !c.archived);
     const archivedCls = classes.filter((c) => c.archived);
@@ -34,6 +50,7 @@ export function ClassesScreen(): JSX.Element {
 
     const byClass = new Map<string, Holding[]>();
     const archivedHld: Holding[] = [];
+    const latestMap = new Map<string, Valuation>();
     for (const holding of holdings) {
       if (holding.archived) {
         archivedHld.push(holding);
@@ -44,6 +61,10 @@ export function ClassesScreen(): JSX.Element {
         } else {
           byClass.set(holding.assetClassId, [holding]);
         }
+        const latest = latestValuation(valuations, holding.id);
+        if (latest) {
+          latestMap.set(holding.id, latest);
+        }
       }
     }
 
@@ -53,8 +74,9 @@ export function ClassesScreen(): JSX.Element {
       activeHoldingsByClass: byClass,
       archivedHoldings: archivedHld,
       classNamesById: namesMap,
+      latestByHolding: latestMap,
     };
-  }, [allClasses, allHoldings]);
+  }, [allClasses, allHoldings, allValuations]);
 
   async function handleCreateClass(input: AssetClassInput): Promise<CommandResult<AssetClass>> {
     setCreateClassFailed(false);
@@ -66,7 +88,7 @@ export function ClassesScreen(): JSX.Element {
     }
   }
 
-  if (allClasses === undefined || allHoldings === undefined) {
+  if (allClasses === undefined || allHoldings === undefined || allValuations === undefined) {
     return (
       <p className="status-message" role="status">
         {texts.loading}
@@ -99,6 +121,7 @@ export function ClassesScreen(): JSX.Element {
               key={assetClass.id}
               assetClass={assetClass}
               holdings={activeHoldingsByClass.get(assetClass.id) ?? []}
+              latestByHolding={latestByHolding}
               onUpdateClass={(id, input) => service.updateAssetClass(id, input)}
               onArchiveClass={async (id) => {
                 await service.setAssetClassArchived(id, true);

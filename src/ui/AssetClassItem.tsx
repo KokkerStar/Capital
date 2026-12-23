@@ -1,5 +1,11 @@
 import { useEffect, useId, useRef, useState, type JSX } from 'react';
-import { err, type AssetClass, type AssetClassInput, type Holding } from '../domain';
+import {
+  err,
+  type AssetClass,
+  type AssetClassInput,
+  type Holding,
+  type Valuation,
+} from '../domain';
 import type { CommandResult } from '../app';
 import { AssetClassForm } from './AssetClassForm';
 import { HoldingForm } from './HoldingForm';
@@ -9,6 +15,7 @@ import { itemLabel, texts } from './texts';
 interface AssetClassItemProps {
   assetClass: AssetClass;
   holdings: Holding[];
+  latestByHolding: ReadonlyMap<string, Valuation>;
   onUpdateClass: (id: string, input: AssetClassInput) => Promise<CommandResult<AssetClass>>;
   onArchiveClass: (id: string) => Promise<void>;
   onCreateHolding: (input: {
@@ -26,6 +33,7 @@ interface AssetClassItemProps {
 export function AssetClassItem({
   assetClass,
   holdings,
+  latestByHolding,
   onUpdateClass,
   onArchiveClass,
   onCreateHolding,
@@ -160,6 +168,7 @@ export function AssetClassItem({
               <HoldingItem
                 key={holding.id}
                 holding={holding}
+                latest={latestByHolding.get(holding.id)}
                 onUpdate={onUpdateHolding}
                 onArchive={onArchiveHolding}
               />

@@ -6,8 +6,11 @@ import type { CapitalService } from '../app';
 import { App } from './App';
 import { texts } from './texts';
 
-const serviceOverrides = vi.hoisted(() => ({
-  current: {} as Partial<CapitalService>,
+const { serviceOverrides, listValuationsSpy } = vi.hoisted(() => ({
+  serviceOverrides: {
+    current: {} as Partial<CapitalService>,
+  },
+  listValuationsSpy: vi.fn(),
 }));
 
 vi.mock('../app/capitalService', async (importOriginal) => {
@@ -18,6 +21,10 @@ vi.mock('../app/capitalService', async (importOriginal) => {
       const base = actual.createCapitalService(...args);
       return {
         ...base,
+        listValuations: (...callArgs) => {
+          listValuationsSpy(...callArgs);
+          return base.listValuations(...callArgs);
+        },
         setAssetClassArchived: (...callArgs) =>
           serviceOverrides.current.setAssetClassArchived
             ? serviceOverrides.current.setAssetClassArchived(...callArgs)
@@ -279,5 +286,40 @@ describe('ClassesScreen', () => {
     expect(await within(cashSection).findByRole('alert')).toHaveTextContent(texts.commandError);
     expect(editHoldingInput).toBeInTheDocument();
     expect(editHoldingInput).toHaveValue('Lokata VIP');
+  });
+
+  it('calls listValuations once without holdingId when rendering ClassesScreen with 3 holdings (B1)', async () => {
+    const user = userEvent.setup();
+    const dbName = nextDbName();
+
+    const firstRender = await renderClassesView(user, dbName);
+    await screen.findByRole('heading', { level: 3, name: 'Gotówka' });
+
+    const cashSection = screen.getByRole('region', { name: 'Gotówka' });
+    for (const name of ['Pozycja 1', 'Pozycja 2', 'Pozycja 3']) {
+      await user.type(within(cashSection).getByLabelText(texts.holdingNameLabel), name);
+      await user.click(within(cashSection).getByRole('button', { name: texts.addHoldingButton }));
+      expect(await within(cashSection).findByText(name)).toBeInTheDocument();
+    }
+
+    firstRender.unmount();
+    listValuationsSpy.mockClear();
+
+    await renderClassesView(user, dbName);
+    await screen.findByRole('heading', { level: 3, name: 'Gotówka' });
+    const remountedCash = screen.getByRole('region', { name: 'Gotówka' });
+    expect(await within(remountedCash).findByText('Pozycja 3')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: texts.navBackup }));
+    await screen.findByRole('heading', { level: 2, name: texts.backupTitle });
+    listValuationsSpy.mockClear();
+
+    await user.click(screen.getByRole('button', { name: texts.navClasses }));
+    await screen.findByRole('heading', { level: 3, name: 'Gotówka' });
+    const reopenedCash = screen.getByRole('region', { name: 'Gotówka' });
+    expect(await within(reopenedCash).findByText('Pozycja 3')).toBeInTheDocument();
+
+    expect(listValuationsSpy).toHaveBeenCalledTimes(1);
+    expect(listValuationsSpy.mock.calls[0]?.[0]).toBeUndefined();
   });
 });

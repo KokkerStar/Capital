@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState, type JSX } from 'react';
-import { err, formatIsoDate, formatMoney, latestValuation, type Holding } from '../domain';
-import { useValuations, type CommandResult } from '../app';
+import { err, formatIsoDate, formatMoney, type Holding, type Valuation } from '../domain';
+import type { CommandResult } from '../app';
 import { HoldingForm } from './HoldingForm';
 import { holdingValuationsLabel, itemLabel, texts, valuationDateText } from './texts';
 import { ValuationsPanel } from './ValuationsPanel';
 
 interface HoldingItemProps {
   holding: Holding;
+  latest?: Valuation;
   onUpdate: (
     id: string,
     input: { assetClassId: string; name: string; note?: string },
@@ -14,16 +15,13 @@ interface HoldingItemProps {
   onArchive: (id: string) => Promise<void>;
 }
 
-export function HoldingItem({ holding, onUpdate, onArchive }: HoldingItemProps): JSX.Element {
+export function HoldingItem({ holding, latest, onUpdate, onArchive }: HoldingItemProps): JSX.Element {
   const [isEditing, setIsEditing] = useState(false);
   const [isValuationsOpen, setIsValuationsOpen] = useState(false);
   const [commandFailed, setCommandFailed] = useState(false);
   const panelId = useId();
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const shouldFocusEditRef = useRef(false);
-
-  const valuations = useValuations({ holdingId: holding.id });
-  const latest = valuations !== undefined ? latestValuation(valuations, holding.id) : undefined;
 
   useEffect(() => {
     if (!isEditing && shouldFocusEditRef.current) {
@@ -86,26 +84,24 @@ export function HoldingItem({ holding, onUpdate, onArchive }: HoldingItemProps):
             <span className="holding-name">{holding.name}</span>
             {holding.note ? <span className="holding-note">{holding.note}</span> : null}
           </div>
-          {valuations !== undefined ? (
-            <div className="holding-valuation">
-              {latest ? (
-                <>
-                  <span
-                    className={
-                      latest.amountMinor < 0 ? 'holding-value value-negative' : 'holding-value'
-                    }
-                  >
-                    {formatMoney(latest.amountMinor, latest.currency)}
-                  </span>
-                  <span className="holding-valuation-date">
-                    {valuationDateText(formatIsoDate(latest.date))}
-                  </span>
-                </>
-              ) : (
-                <span className="holding-no-valuation">{texts.noValuation}</span>
-              )}
-            </div>
-          ) : null}
+          <div className="holding-valuation">
+            {latest ? (
+              <>
+                <span
+                  className={
+                    latest.amountMinor < 0 ? 'holding-value value-negative' : 'holding-value'
+                  }
+                >
+                  {formatMoney(latest.amountMinor, latest.currency)}
+                </span>
+                <span className="holding-valuation-date">
+                  {valuationDateText(formatIsoDate(latest.date))}
+                </span>
+              </>
+            ) : (
+              <span className="holding-no-valuation">{texts.noValuation}</span>
+            )}
+          </div>
           <div className="action-group">
             <button
               type="button"
