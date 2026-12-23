@@ -11,7 +11,16 @@ export {
   type AmountParseError,
   type CurrencyCode,
 } from './shared/money';
-export { compareIsoDate, formatIsoDate, isIsoDate, type IsoDate } from './shared/dates';
+export { compareIsoDate, formatIsoDate, isIsoDate, isLeapYear, type IsoDate } from './shared/dates';
+export {
+  addMonths,
+  daysInMonth,
+  firstDayOf,
+  isIsoMonth,
+  monthOf,
+  type IsoMonth,
+} from './shared/months';
+export type { RecordMeta } from './shared/record';
 export { apportion } from './shared/apportion';
 export { formatShareBp } from './shared/percent';
 export { pluralPl, type PluralForms } from './shared/plural';
@@ -49,3 +58,25 @@ export {
   type BackupIssue,
   type BackupIssueCode,
 } from './backup/backup';
+
+export type {
+  BudgetCategory,
+  BudgetKind,
+  BudgetPlanEntry,
+  BudgetSettings,
+  SavingsRateMode,
+  Transaction,
+} from './budget/types';
+export { defaultBudgetSettings } from './budget/defaults';
+export {
+  validateBudgetCategory,
+  validateBudgetSettings,
+  validatePlanEntry,
+  validateTransaction,
+  type BudgetCategoryInput,
+  type BudgetValidationCode,
+  type BudgetValidationIssue,
+  type PlanEntryInput,
+  type TransactionInput,
+} from './budget/validation';
+export { balanceAt, buildLedger, effectiveDate, type LedgerRow } from './budget/ledger';

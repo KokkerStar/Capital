@@ -1,12 +1,6 @@
 import type { IsoDate } from '../shared/dates';
 import type { CurrencyCode } from '../shared/money';
-
-interface RecordMeta {
-  id: string;
-  createdAt: string;
-  updatedAt: string;
-  importBatchId?: string;
-}
+import type { RecordMeta } from '../shared/record';
 
 export interface AssetClass extends RecordMeta {
   name: string;
