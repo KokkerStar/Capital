@@ -25,7 +25,10 @@ export class StorageUnavailableError extends Error {
   }
 }
 
-export async function openCapitalDb(options?: { name?: string }): Promise<CapitalDatabase> {
+export async function openCapitalDb(options?: {
+  name?: string;
+  onBlocking?: () => void;
+}): Promise<CapitalDatabase> {
   if (typeof globalThis.indexedDB === 'undefined' || globalThis.indexedDB === null) {
     throw new StorageUnavailableError('IndexedDB is not supported in this environment');
   }
@@ -44,6 +47,7 @@ export async function openCapitalDb(options?: { name?: string }): Promise<Capita
         } else {
           (event.target as IDBDatabase | null)?.close();
         }
+        options?.onBlocking?.();
       },
     });
     return database;
