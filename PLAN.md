@@ -132,7 +132,7 @@ Różnice celowe względem arkusza: brak limitu 12 lat i stałej liczby wierszy;
 
 Każde zadanie: osobna specyfikacja `docs/tasks/TNN-slug.md`, osobny PR, zielone CI.
 
-### Etap 1 — Kapitał
+### Etap 1 — Kapitał ✅ (T01–T09 done 2026-12-23, wydanie `v0.1.0`)
 
 | ID | Zadanie | Wynik sprawdzalny |
 | -- | ------- | ----------------- |
@@ -189,3 +189,4 @@ Format: `D<n> · data · decyzja · uzasadnienie · status`. Status `zatwierdzon
 | D11 | Podstawa udziałów na wykresie = **suma dodatnich pozycji** (aktywa brutto). Udział klasy = suma udziałów jej dodatnich pozycji, więc widok klas i widok pozycji zawsze się zgadzają i sumują do 100,00%. Wartość netto klasy (z ujemnymi) jest pokazywana w legendzie, a pozycje ujemne w osobnej liście „Poza wykresem” | zatwierdzona (2026-12-19) |
 | D12 | Kopia zapasowa (T08): plik JSON `capital-backup-YYYY-MM-DD.json` z polem `format: 'capital-backup'` i `schemaVersion`; zawiera wszystkie store'y (także rekordy zarchiwizowane). Import = **pełne zastąpienie** danych w jednej transakcji po podglądzie i potwierdzeniu; scalanie danych poza zakresem MVP. Plik walidowany w całości przed zapisem | zatwierdzona (2026-12-19) |
 | D13 | Ponowna ocena D10 w T09: **zostaje `autoUpdate`**. Formularze są krótkie (nazwa, kwota, data), a nowa wersja aktywuje się dopiero przy przeładowaniu, więc ryzyko utraty wpisanych danych jest pomijalne. Wracamy do tematu przy budżecie (T14, siatka planu) | zatwierdzona (2026-12-20) |
+| D14 | Rekordy budżetu (`budgetCategories`, `budgetPlanEntries`, `transactions`) mają te same metadane co Etap 1 (`id`, `createdAt`, `updatedAt`, `importBatchId?`) oraz `currency` przy kwotach (D0b, D1). Saldo narastające liczone w kolejności `date`, potem `createdAt`, potem `id` (deterministycznie przy wielu transakcjach jednego dnia). `fromDay` przesunięcia późnych wpływów: 1–31; dzień większy niż długość miesiąca oznacza brak przesunięcia w tym miesiącu | zatwierdzona (2026-12-23) |

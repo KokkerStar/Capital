@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-20 (razem z D13) · plan: [`T09-mvp-hardening.plan.md`](T09-mvp-hardening.plan.md)
+`done` · zmergowane na `main` 2026-12-23 (PR #21, merge `74d2dfd`) · plan: [`T09-mvp-hardening.plan.md`](T09-mvp-hardening.plan.md)
 
 ## Cel
 
