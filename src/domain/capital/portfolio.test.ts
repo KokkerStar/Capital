@@ -104,7 +104,7 @@ describe('portfolio', () => {
         chartTotalMinor: 0,
         lastValuationDate: null,
         classes: [],
-        unvaluedHoldingIds: [],
+        unvaluedHoldings: [],
         hasNegative: false,
       });
     });
@@ -257,7 +257,10 @@ describe('portfolio', () => {
 
       expect(snapshot.totalMinor).toBe(50000);
       expect(snapshot.lastValuationDate).toBe('2026-12-05');
-      expect(snapshot.unvaluedHoldingIds).toEqual(['hUnvalued1', 'hUnvalued2']);
+      expect(snapshot.unvaluedHoldings).toEqual([
+        { holdingId: 'hUnvalued1', name: 'Pozycja hUnvalued1' },
+        { holdingId: 'hUnvalued2', name: 'Pozycja hUnvalued2' },
+      ]);
     });
 
     it('ignores archived classes, archived holdings, and orphan holdings', () => {
@@ -286,7 +289,7 @@ describe('portfolio', () => {
       expect(snapshot.classes).toHaveLength(1);
       expect(snapshot.totalMinor).toBe(10000);
       expect(snapshot.lastValuationDate).toBe('2026-12-01');
-      expect(snapshot.unvaluedHoldingIds).toEqual([]);
+      expect(snapshot.unvaluedHoldings).toEqual([]);
     });
 
     it('throws RangeError when a valuation currency differs from portfolio currency', () => {

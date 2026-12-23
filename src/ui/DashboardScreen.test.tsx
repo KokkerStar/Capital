@@ -1,9 +1,31 @@
 import 'fake-indexeddb/auto';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CapitalService } from '../app';
 import { App } from './App';
 import { texts } from './texts';
+
+const serviceOverrides = vi.hoisted(() => ({
+  current: {} as Partial<CapitalService>,
+}));
+
+vi.mock('../app/capitalService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../app/capitalService')>();
+  return {
+    ...actual,
+    createCapitalService: (...args: Parameters<typeof actual.createCapitalService>) => {
+      const base = actual.createCapitalService(...args);
+      return {
+        ...base,
+        listValuations: (...callArgs: Parameters<CapitalService['listValuations']>) =>
+          serviceOverrides.current.listValuations
+            ? serviceOverrides.current.listValuations(...callArgs)
+            : base.listValuations(...callArgs),
+      };
+    },
+  };
+});
 
 function deleteDb(name: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -19,7 +41,7 @@ async function addHoldingInClass(
   className: string,
   holdingName: string,
 ): Promise<void> {
-  await screen.findByRole('heading', { level: 2, name: className });
+  await screen.findByRole('heading', { level: 3, name: className });
   const classSection = screen.getByRole('region', { name: className });
   const scoped = within(classSection);
   await user.type(scoped.getByLabelText(texts.holdingNameLabel), holdingName);
@@ -64,6 +86,7 @@ describe('DashboardScreen (via App)', () => {
   }
 
   afterEach(async () => {
+    serviceOverrides.current = {};
     cleanup();
     while (createdDbs.length > 0) {
       const name = createdDbs.pop()!;
@@ -98,7 +121,7 @@ describe('DashboardScreen (via App)', () => {
     );
   });
 
-  it('displays net capital, shares by classes/holdings, negative and unvalued holdings outside chart, and persists across remount', async () => {
+  it('displays net capital, lazy chart, shares by classes/holdings, negative and unvalued holdings outside chart, and persists across remount', async () => {
     const user = userEvent.setup();
     const dbName = nextDbName();
 
@@ -117,6 +140,7 @@ describe('DashboardScreen (via App)', () => {
 
     expect(await screen.findByTestId('net-capital')).toHaveTextContent('1000,00 zł');
     expect(screen.getByText('Ostatnia wycena: 15.12.2026')).toBeInTheDocument();
+    expect(await screen.findByTestId('allocation-chart')).toBeInTheDocument();
 
     const classesTable = screen.getByRole('table', { name: texts.allocationByClassesCaption });
     expect(within(classesTable).getByText('75,00%')).toBeInTheDocument();
@@ -163,9 +187,19 @@ describe('DashboardScreen (via App)', () => {
     render(<App dbName={dbName} />);
 
     expect(await screen.findByTestId('net-capital')).toHaveTextContent('800,00 zł');
+    expect(await screen.findByTestId('allocation-chart')).toBeInTheDocument();
     expect(screen.getByText('Ostatnia wycena: 16.12.2026')).toBeInTheDocument();
     expect(screen.getByText('75,00%')).toBeInTheDocument();
     expect(screen.getByText('25,00%')).toBeInTheDocument();
     expect(screen.getByText('Bez wyceny: Portfel sprzętowy')).toBeInTheDocument();
+  });
+
+  it('shows role="alert" with unknownError instead of loading when snapshot fails (A3)', async () => {
+    serviceOverrides.current.listValuations = vi.fn().mockRejectedValue(new Error('read failed'));
+
+    render(<App dbName={nextDbName()} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(texts.unknownError);
+    expect(screen.queryByText(texts.loading)).not.toBeInTheDocument();
   });
 });

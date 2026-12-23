@@ -1,12 +1,18 @@
-import { useRef, useState, type ChangeEvent, type JSX } from 'react';
-import { useCapitalService, type ImportPreview } from '../app';
-import { formatIsoDate, isIsoDate } from '../domain';
+import { useEffect, useRef, useState, type ChangeEvent, type JSX } from 'react';
+import {
+  getPersistenceState,
+  requestPersistence,
+  useCapitalService,
+  type ImportPreview,
+  type PersistenceState,
+} from '../app';
 import {
   backupDownloadedText,
   backupIssueMessage,
   backupMoreIssuesText,
   backupPreviewSummary,
   backupPreviewWarning,
+  formatLocalDateTime,
   texts,
 } from './texts';
 
@@ -37,6 +43,42 @@ export function BackupScreen(): JSX.Element {
   const [importErrors, setImportErrors] = useState<string[] | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const [persistenceState, setPersistenceState] = useState<PersistenceState | null>(null);
+  const [persistenceDenied, setPersistenceDenied] = useState(false);
+  const [persistenceBusy, setPersistenceBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getPersistenceState()
+      .then((state) => {
+        if (!cancelled) {
+          setPersistenceState(state);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPersistenceState('unsupported');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function handleRequestPersistence(): Promise<void> {
+    setPersistenceBusy(true);
+    setPersistenceDenied(false);
+    try {
+      const next = await requestPersistence();
+      setPersistenceState(next);
+      if (next !== 'persisted') {
+        setPersistenceDenied(true);
+      }
+    } finally {
+      setPersistenceBusy(false);
+    }
+  }
 
   function clearFileInput(): void {
     if (fileInputRef.current) {
@@ -123,12 +165,7 @@ export function BackupScreen(): JSX.Element {
       ? importErrors.length - MAX_DISPLAYED_ISSUES
       : 0;
 
-  const previewDate = preview
-    ? (() => {
-        const datePart = preview.file.exportedAt.slice(0, 10);
-        return isIsoDate(datePart) ? formatIsoDate(datePart) : preview.file.exportedAt;
-      })()
-    : null;
+  const previewDate = preview ? formatLocalDateTime(preview.file.exportedAt) : null;
 
   return (
     <section className="backup-screen" aria-labelledby="backup-screen-title">
@@ -193,7 +230,7 @@ export function BackupScreen(): JSX.Element {
           </div>
         ) : null}
 
-        {preview && previewDate ? (
+        {preview ? (
           <div className="backup-preview">
             <p className="backup-preview-summary">
               {backupPreviewSummary(previewDate, preview.incoming)}
@@ -228,6 +265,38 @@ export function BackupScreen(): JSX.Element {
           </div>
         ) : null}
       </div>
+
+      {persistenceState !== null ? (
+        <div className="backup-card">
+          <h3 className="backup-card-title">{texts.persistenceSectionTitle}</h3>
+          {persistenceState === 'persisted' ? (
+            <p className="backup-description">{texts.persistencePersisted}</p>
+          ) : null}
+          {persistenceState === 'notPersisted' ? (
+            <>
+              <p className="backup-description">{texts.persistenceNotPersisted}</p>
+              <div className="backup-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={persistenceBusy}
+                  onClick={() => void handleRequestPersistence()}
+                >
+                  {texts.persistenceRequestButton}
+                </button>
+              </div>
+              {persistenceDenied ? (
+                <p className="backup-description" role="status">
+                  {texts.persistenceDenied}
+                </p>
+              ) : null}
+            </>
+          ) : null}
+          {persistenceState === 'unsupported' ? (
+            <p className="backup-description">{texts.persistenceUnsupported}</p>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

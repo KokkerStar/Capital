@@ -29,7 +29,7 @@ async function addHoldingInCash(
   user: ReturnType<typeof userEvent.setup>,
   name = 'Konto oszczędnościowe',
 ): Promise<HTMLElement> {
-  await screen.findByRole('heading', { level: 2, name: 'Gotówka' });
+  await screen.findByRole('heading', { level: 3, name: 'Gotówka' });
   const cashSection = screen.getByRole('region', { name: 'Gotówka' });
   const nameInput = within(cashSection).getByLabelText(texts.holdingNameLabel);
   await user.type(nameInput, name);
@@ -413,7 +413,7 @@ describe('ValuationsPanel', () => {
     firstRender.unmount();
 
     await renderClassesView(user, dbName);
-    await screen.findByRole('heading', { level: 2, name: 'Gotówka' });
+    await screen.findByRole('heading', { level: 3, name: 'Gotówka' });
     const remountedCash = screen.getByRole('region', { name: 'Gotówka' });
     await within(remountedCash).findByText('Konto oszczędnościowe');
     const remountedHolding = getHoldingListItem(remountedCash, 'Konto oszczędnościowe');

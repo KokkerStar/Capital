@@ -9,6 +9,7 @@ export {
   useToday,
   useValuations,
   type AppStatus,
+  type SnapshotState,
 } from './CapitalProvider';
 export {
   NotFoundError,
@@ -18,3 +19,4 @@ export {
   type ImportPreview,
   type ValuationDraft,
 } from './capitalService';
+export { getPersistenceState, requestPersistence, type PersistenceState } from './persistence';

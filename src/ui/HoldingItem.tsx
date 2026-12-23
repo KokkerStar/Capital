@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState, type JSX } from 'react';
-import { formatIsoDate, formatMoney, latestValuation, type Holding } from '../domain';
-import { useValuations, type CommandResult } from '../app';
+import { err, formatIsoDate, formatMoney, type Holding, type Valuation } from '../domain';
+import type { CommandResult } from '../app';
 import { HoldingForm } from './HoldingForm';
 import { holdingValuationsLabel, itemLabel, texts, valuationDateText } from './texts';
 import { ValuationsPanel } from './ValuationsPanel';
 
 interface HoldingItemProps {
   holding: Holding;
+  latest?: Valuation;
   onUpdate: (
     id: string,
     input: { assetClassId: string; name: string; note?: string },
@@ -14,15 +15,18 @@ interface HoldingItemProps {
   onArchive: (id: string) => Promise<void>;
 }
 
-export function HoldingItem({ holding, onUpdate, onArchive }: HoldingItemProps): JSX.Element {
+export function HoldingItem({
+  holding,
+  latest,
+  onUpdate,
+  onArchive,
+}: HoldingItemProps): JSX.Element {
   const [isEditing, setIsEditing] = useState(false);
   const [isValuationsOpen, setIsValuationsOpen] = useState(false);
+  const [commandFailed, setCommandFailed] = useState(false);
   const panelId = useId();
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const shouldFocusEditRef = useRef(false);
-
-  const valuations = useValuations({ holdingId: holding.id });
-  const latest = valuations !== undefined ? latestValuation(valuations, holding.id) : undefined;
 
   useEffect(() => {
     if (!isEditing && shouldFocusEditRef.current) {
@@ -32,6 +36,7 @@ export function HoldingItem({ holding, onUpdate, onArchive }: HoldingItemProps):
   }, [isEditing]);
 
   function handleCancel(): void {
+    setCommandFailed(false);
     shouldFocusEditRef.current = true;
     setIsEditing(false);
   }
@@ -40,16 +45,31 @@ export function HoldingItem({ holding, onUpdate, onArchive }: HoldingItemProps):
     name: string;
     note?: string;
   }): Promise<CommandResult<Holding>> {
-    const result = await onUpdate(holding.id, {
-      assetClassId: holding.assetClassId,
-      name: input.name,
-      note: input.note,
-    });
-    if (result.ok) {
-      shouldFocusEditRef.current = true;
-      setIsEditing(false);
+    setCommandFailed(false);
+    try {
+      const result = await onUpdate(holding.id, {
+        assetClassId: holding.assetClassId,
+        name: input.name,
+        note: input.note,
+      });
+      if (result.ok) {
+        shouldFocusEditRef.current = true;
+        setIsEditing(false);
+      }
+      return result;
+    } catch {
+      setCommandFailed(true);
+      return err([]);
     }
-    return result;
+  }
+
+  async function handleArchive(): Promise<void> {
+    setCommandFailed(false);
+    try {
+      await onArchive(holding.id);
+    } catch {
+      setCommandFailed(true);
+    }
   }
 
   return (
@@ -69,26 +89,24 @@ export function HoldingItem({ holding, onUpdate, onArchive }: HoldingItemProps):
             <span className="holding-name">{holding.name}</span>
             {holding.note ? <span className="holding-note">{holding.note}</span> : null}
           </div>
-          {valuations !== undefined ? (
-            <div className="holding-valuation">
-              {latest ? (
-                <>
-                  <span
-                    className={
-                      latest.amountMinor < 0 ? 'holding-value value-negative' : 'holding-value'
-                    }
-                  >
-                    {formatMoney(latest.amountMinor, latest.currency)}
-                  </span>
-                  <span className="holding-valuation-date">
-                    {valuationDateText(formatIsoDate(latest.date))}
-                  </span>
-                </>
-              ) : (
-                <span className="holding-no-valuation">{texts.noValuation}</span>
-              )}
-            </div>
-          ) : null}
+          <div className="holding-valuation">
+            {latest ? (
+              <>
+                <span
+                  className={
+                    latest.amountMinor < 0 ? 'holding-value value-negative' : 'holding-value'
+                  }
+                >
+                  {formatMoney(latest.amountMinor, latest.currency)}
+                </span>
+                <span className="holding-valuation-date">
+                  {valuationDateText(formatIsoDate(latest.date))}
+                </span>
+              </>
+            ) : (
+              <span className="holding-no-valuation">{texts.noValuation}</span>
+            )}
+          </div>
           <div className="action-group">
             <button
               type="button"
@@ -105,7 +123,10 @@ export function HoldingItem({ holding, onUpdate, onArchive }: HoldingItemProps):
               type="button"
               className="btn btn-ghost"
               aria-label={itemLabel('edit', 'holding', holding.name)}
-              onClick={() => setIsEditing(true)}
+              onClick={() => {
+                setCommandFailed(false);
+                setIsEditing(true);
+              }}
             >
               {texts.editButton}
             </button>
@@ -114,7 +135,7 @@ export function HoldingItem({ holding, onUpdate, onArchive }: HoldingItemProps):
               className="btn btn-ghost btn-danger"
               aria-label={itemLabel('archive', 'holding', holding.name)}
               onClick={() => {
-                void onArchive(holding.id);
+                void handleArchive();
               }}
             >
               {texts.archiveButton}
@@ -122,6 +143,11 @@ export function HoldingItem({ holding, onUpdate, onArchive }: HoldingItemProps):
           </div>
         </div>
       )}
+      {commandFailed ? (
+        <p className="field-error" role="alert">
+          {texts.commandError}
+        </p>
+      ) : null}
       {isValuationsOpen ? <ValuationsPanel holding={holding} panelId={panelId} /> : null}
     </li>
   );

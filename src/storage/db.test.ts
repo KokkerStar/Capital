@@ -158,9 +158,10 @@ describe('storage/db', () => {
     }
   });
 
-  it('closes connection on blocking event when another connection upgrades the database', async () => {
+  it('closes connection and calls onBlocking once when another connection upgrades the database', async () => {
     const name = uniqueDbName();
-    const db = await openCapitalDb({ name });
+    const onBlocking = vi.fn();
+    const db = await openCapitalDb({ name, onBlocking });
 
     try {
       const upgradeRequest = globalThis.indexedDB.open(name, SCHEMA_VERSION + 1);
@@ -170,6 +171,9 @@ describe('storage/db', () => {
         upgradeRequest.onsuccess = () => resolve(upgradeRequest.result);
       });
       upgradedDb.close();
+
+      expect(onBlocking).toHaveBeenCalledTimes(1);
+      expect(() => db.transaction('settings', 'readonly')).toThrow();
     } finally {
       db.close();
       await deleteDB(name);

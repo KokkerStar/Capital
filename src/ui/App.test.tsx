@@ -45,4 +45,23 @@ describe('App', () => {
       await screen.findByRole('heading', { level: 2, name: texts.backupTitle }),
     ).toBeInTheDocument();
   });
+
+  it('shows outdated alert without screen navigation when another tab upgrades the database (A2)', async () => {
+    const dbName = `capital-test-${crypto.randomUUID()}`;
+    createdDbs.push(dbName);
+
+    render(<App dbName={dbName} />);
+    await screen.findByRole('heading', { level: 2, name: texts.dashboardTitle });
+
+    const upgradeRequest = globalThis.indexedDB.open(dbName, 2);
+    const upgradedDb = await new Promise<IDBDatabase>((resolve, reject) => {
+      upgradeRequest.onblocked = () => reject(new Error('Upgrade should not stay blocked'));
+      upgradeRequest.onerror = () => reject(upgradeRequest.error);
+      upgradeRequest.onsuccess = () => resolve(upgradeRequest.result);
+    });
+    upgradedDb.close();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(texts.outdatedError);
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
 });
