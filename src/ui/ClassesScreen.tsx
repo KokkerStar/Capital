@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type JSX } from 'react';
-import type { Holding } from '../domain';
-import { useAssetClasses, useCapitalService, useHoldings } from '../app';
+import { err, type AssetClass, type AssetClassInput, type Holding } from '../domain';
+import { useAssetClasses, useCapitalService, useHoldings, type CommandResult } from '../app';
 import { ArchivedSection } from './ArchivedSection';
 import { AssetClassForm } from './AssetClassForm';
 import { AssetClassItem } from './AssetClassItem';
@@ -11,6 +11,7 @@ export function ClassesScreen(): JSX.Element {
   const allClasses = useAssetClasses({ includeArchived: true });
   const allHoldings = useHoldings({ includeArchived: true });
   const [showArchived, setShowArchived] = useState(false);
+  const [createClassFailed, setCreateClassFailed] = useState(false);
   const showArchivedId = useId();
 
   const {
@@ -55,6 +56,16 @@ export function ClassesScreen(): JSX.Element {
     };
   }, [allClasses, allHoldings]);
 
+  async function handleCreateClass(input: AssetClassInput): Promise<CommandResult<AssetClass>> {
+    setCreateClassFailed(false);
+    try {
+      return await service.createAssetClass(input);
+    } catch {
+      setCreateClassFailed(true);
+      return err([]);
+    }
+  }
+
   if (allClasses === undefined || allHoldings === undefined) {
     return (
       <p className="status-message" role="status">
@@ -70,8 +81,13 @@ export function ClassesScreen(): JSX.Element {
           legend={texts.addClassTitle}
           submitLabel={texts.addClassButton}
           resetOnSuccess
-          onSubmit={(input) => service.createAssetClass(input)}
+          onSubmit={handleCreateClass}
         />
+        {createClassFailed ? (
+          <p className="field-error" role="alert">
+            {texts.commandError}
+          </p>
+        ) : null}
       </div>
 
       {activeClasses.length === 0 ? (

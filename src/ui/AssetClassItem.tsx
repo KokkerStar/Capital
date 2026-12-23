@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type JSX } from 'react';
-import type { AssetClass, AssetClassInput, Holding } from '../domain';
+import { err, type AssetClass, type AssetClassInput, type Holding } from '../domain';
 import type { CommandResult } from '../app';
 import { AssetClassForm } from './AssetClassForm';
 import { HoldingForm } from './HoldingForm';
@@ -33,6 +33,7 @@ export function AssetClassItem({
   onArchiveHolding,
 }: AssetClassItemProps): JSX.Element {
   const [isEditing, setIsEditing] = useState(false);
+  const [commandFailed, setCommandFailed] = useState(false);
   const headingId = useId();
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const shouldFocusEditRef = useRef(false);
@@ -45,26 +46,59 @@ export function AssetClassItem({
   }, [isEditing]);
 
   function handleCancel(): void {
+    setCommandFailed(false);
     shouldFocusEditRef.current = true;
     setIsEditing(false);
   }
 
   async function handleSave(input: AssetClassInput): Promise<CommandResult<AssetClass>> {
-    const result = await onUpdateClass(assetClass.id, input);
-    if (result.ok) {
-      shouldFocusEditRef.current = true;
-      setIsEditing(false);
+    setCommandFailed(false);
+    try {
+      const result = await onUpdateClass(assetClass.id, input);
+      if (result.ok) {
+        shouldFocusEditRef.current = true;
+        setIsEditing(false);
+      }
+      return result;
+    } catch {
+      setCommandFailed(true);
+      return err([]);
     }
-    return result;
+  }
+
+  async function handleArchive(): Promise<void> {
+    setCommandFailed(false);
+    try {
+      await onArchiveClass(assetClass.id);
+    } catch {
+      setCommandFailed(true);
+    }
+  }
+
+  async function handleCreateHolding(input: {
+    name: string;
+    note?: string;
+  }): Promise<CommandResult<Holding>> {
+    setCommandFailed(false);
+    try {
+      return await onCreateHolding({
+        assetClassId: assetClass.id,
+        name: input.name,
+        note: input.note,
+      });
+    } catch {
+      setCommandFailed(true);
+      return err([]);
+    }
   }
 
   return (
     <section className="class-card" aria-labelledby={headingId}>
       {isEditing ? (
         <div className="class-card-edit">
-          <h2 id={headingId} className="sr-only">
+          <h3 id={headingId} className="sr-only">
             {assetClass.name}
-          </h2>
+          </h3>
           <AssetClassForm
             initialName={assetClass.name}
             initialColor={assetClass.color}
@@ -82,7 +116,7 @@ export function AssetClassItem({
               style={{ backgroundColor: assetClass.color }}
               aria-hidden="true"
             />
-            <h2 id={headingId}>{assetClass.name}</h2>
+            <h3 id={headingId}>{assetClass.name}</h3>
           </div>
           <div className="action-group">
             <button
@@ -90,7 +124,10 @@ export function AssetClassItem({
               type="button"
               className="btn btn-ghost"
               aria-label={itemLabel('edit', 'class', assetClass.name)}
-              onClick={() => setIsEditing(true)}
+              onClick={() => {
+                setCommandFailed(false);
+                setIsEditing(true);
+              }}
             >
               {texts.editButton}
             </button>
@@ -99,7 +136,7 @@ export function AssetClassItem({
               className="btn btn-ghost btn-danger"
               aria-label={itemLabel('archive', 'class', assetClass.name)}
               onClick={() => {
-                void onArchiveClass(assetClass.id);
+                void handleArchive();
               }}
             >
               {texts.archiveButton}
@@ -107,6 +144,12 @@ export function AssetClassItem({
           </div>
         </div>
       )}
+
+      {commandFailed ? (
+        <p className="field-error command-error" role="alert">
+          {texts.commandError}
+        </p>
+      ) : null}
 
       <div className="class-card-body">
         {holdings.length === 0 ? (
@@ -129,13 +172,7 @@ export function AssetClassItem({
             legend={texts.addHoldingTitle}
             submitLabel={texts.addHoldingButton}
             resetOnSuccess
-            onSubmit={(input) =>
-              onCreateHolding({
-                assetClassId: assetClass.id,
-                name: input.name,
-                note: input.note,
-              })
-            }
+            onSubmit={handleCreateHolding}
           />
         </div>
       </div>

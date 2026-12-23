@@ -1,9 +1,35 @@
 import 'fake-indexeddb/auto';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CapitalService } from '../app';
 import { App } from './App';
 import { texts } from './texts';
+
+const serviceOverrides = vi.hoisted(() => ({
+  current: {} as Partial<CapitalService>,
+}));
+
+vi.mock('../app/capitalService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../app/capitalService')>();
+  return {
+    ...actual,
+    createCapitalService: (...args: Parameters<typeof actual.createCapitalService>) => {
+      const base = actual.createCapitalService(...args);
+      return {
+        ...base,
+        setAssetClassArchived: (...callArgs) =>
+          serviceOverrides.current.setAssetClassArchived
+            ? serviceOverrides.current.setAssetClassArchived(...callArgs)
+            : base.setAssetClassArchived(...callArgs),
+        updateHolding: (...callArgs) =>
+          serviceOverrides.current.updateHolding
+            ? serviceOverrides.current.updateHolding(...callArgs)
+            : base.updateHolding(...callArgs),
+      };
+    },
+  };
+});
 
 function deleteDb(name: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -24,6 +50,7 @@ describe('ClassesScreen', () => {
   }
 
   afterEach(async () => {
+    serviceOverrides.current = {};
     cleanup();
     while (createdDbs.length > 0) {
       const name = createdDbs.pop()!;
@@ -40,26 +67,30 @@ describe('ClassesScreen', () => {
     return view;
   }
 
-  it('renders 4 default asset classes on start', async () => {
+  it('renders 4 default asset classes on start with proper heading hierarchy', async () => {
     const user = userEvent.setup();
     await renderClassesView(user, nextDbName());
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Akcje' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Obligacje' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Krypto' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Gotówka' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 3, name: 'Akcje' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Obligacje' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Krypto' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Gotówka' })).toBeInTheDocument();
+
+    const h2s = screen.getAllByRole('heading', { level: 2 });
+    expect(h2s).toHaveLength(1);
+    expect(h2s[0]).toHaveTextContent(texts.classesSectionTitle);
   });
 
   it('adds a new asset class, clears input, and returns focus to name field', async () => {
     const user = userEvent.setup();
     await renderClassesView(user, nextDbName());
-    await screen.findByRole('heading', { level: 2, name: 'Akcje' });
+    await screen.findByRole('heading', { level: 3, name: 'Akcje' });
 
     const nameInput = screen.getByLabelText(texts.classNameLabel);
     await user.type(nameInput, 'ETF');
     await user.click(screen.getByRole('button', { name: texts.addClassButton }));
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'ETF' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 3, name: 'ETF' })).toBeInTheDocument();
     expect(nameInput).toHaveValue('');
     expect(nameInput).toHaveFocus();
   });
@@ -67,7 +98,7 @@ describe('ClassesScreen', () => {
   it('shows validation error linked with aria-describedby when adding class with empty name', async () => {
     const user = userEvent.setup();
     await renderClassesView(user, nextDbName());
-    await screen.findByRole('heading', { level: 2, name: 'Akcje' });
+    await screen.findByRole('heading', { level: 3, name: 'Akcje' });
 
     await user.click(screen.getByRole('button', { name: texts.addClassButton }));
 
@@ -79,13 +110,13 @@ describe('ClassesScreen', () => {
     const errorEl = document.getElementById(describedBy!);
     expect(errorEl).toHaveTextContent(texts.validation.required);
 
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(5);
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(4);
   });
 
   it('edits an asset class inline and saves the new name', async () => {
     const user = userEvent.setup();
     await renderClassesView(user, nextDbName());
-    await screen.findByRole('heading', { level: 2, name: 'Krypto' });
+    await screen.findByRole('heading', { level: 3, name: 'Krypto' });
 
     await user.click(screen.getByRole('button', { name: 'Edytuj klasę Krypto' }));
 
@@ -96,15 +127,15 @@ describe('ClassesScreen', () => {
     await user.click(within(kryptoSection).getByRole('button', { name: texts.saveButton }));
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'Kryptowaluty' }),
+      await screen.findByRole('heading', { level: 3, name: 'Kryptowaluty' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 2, name: 'Krypto' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 3, name: 'Krypto' })).not.toBeInTheDocument();
   });
 
   it('cancels inline class edit on Escape and returns focus to the edit button', async () => {
     const user = userEvent.setup();
     await renderClassesView(user, nextDbName());
-    await screen.findByRole('heading', { level: 2, name: 'Krypto' });
+    await screen.findByRole('heading', { level: 3, name: 'Krypto' });
 
     await user.click(screen.getByRole('button', { name: 'Edytuj klasę Krypto' }));
 
@@ -114,7 +145,7 @@ describe('ClassesScreen', () => {
     await user.type(editInput, 'Zmieniona');
     await user.keyboard('{Escape}');
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Krypto' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Krypto' })).toBeInTheDocument();
     expect(within(kryptoSection).queryByRole('button', { name: texts.saveButton })).toBeNull();
     expect(screen.getByRole('button', { name: 'Edytuj klasę Krypto' })).toHaveFocus();
   });
@@ -122,7 +153,7 @@ describe('ClassesScreen', () => {
   it('adds, edits, archives, and restores a holding inside Gotówka', async () => {
     const user = userEvent.setup();
     await renderClassesView(user, nextDbName());
-    await screen.findByRole('heading', { level: 2, name: 'Gotówka' });
+    await screen.findByRole('heading', { level: 3, name: 'Gotówka' });
 
     const cashSection = screen.getByRole('region', { name: 'Gotówka' });
     const holdingNameInput = within(cashSection).getByLabelText(texts.holdingNameLabel);
@@ -166,12 +197,12 @@ describe('ClassesScreen', () => {
   it('archives an asset class, reveals it in archived section, and restores it', async () => {
     const user = userEvent.setup();
     await renderClassesView(user, nextDbName());
-    await screen.findByRole('heading', { level: 2, name: 'Akcje' });
+    await screen.findByRole('heading', { level: 3, name: 'Akcje' });
 
     await user.click(screen.getByRole('button', { name: 'Archiwizuj klasę Akcje' }));
 
     await waitFor(() => {
-      expect(screen.queryByRole('heading', { level: 2, name: 'Akcje' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { level: 3, name: 'Akcje' })).not.toBeInTheDocument();
     });
 
     await user.click(screen.getByLabelText(texts.showArchivedLabel));
@@ -181,7 +212,7 @@ describe('ClassesScreen', () => {
 
     await user.click(restoreBtn);
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Akcje' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 3, name: 'Akcje' })).toBeInTheDocument();
   });
 
   it('persists created classes and holdings across unmount and remount with the same dbName', async () => {
@@ -189,11 +220,11 @@ describe('ClassesScreen', () => {
     const dbName = nextDbName();
 
     const firstRender = await renderClassesView(user, dbName);
-    await screen.findByRole('heading', { level: 2, name: 'Gotówka' });
+    await screen.findByRole('heading', { level: 3, name: 'Gotówka' });
 
     await user.type(screen.getByLabelText(texts.classNameLabel), 'Surowce');
     await user.click(screen.getByRole('button', { name: texts.addClassButton }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Surowce' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 3, name: 'Surowce' })).toBeInTheDocument();
 
     const cashSection = screen.getByRole('region', { name: 'Gotówka' });
     await user.type(
@@ -206,8 +237,47 @@ describe('ClassesScreen', () => {
     firstRender.unmount();
 
     await renderClassesView(user, dbName);
-    expect(await screen.findByRole('heading', { level: 2, name: 'Surowce' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 3, name: 'Surowce' })).toBeInTheDocument();
     const remountedCash = screen.getByRole('region', { name: 'Gotówka' });
     expect(await within(remountedCash).findByText('Konto oszczędnościowe')).toBeInTheDocument();
+  });
+
+  it('shows role="alert" with commandError and keeps class active when archive throws (A1)', async () => {
+    const user = userEvent.setup();
+    serviceOverrides.current.setAssetClassArchived = vi
+      .fn()
+      .mockRejectedValue(new Error('write failed'));
+
+    await renderClassesView(user, nextDbName());
+    await screen.findByRole('heading', { level: 3, name: 'Akcje' });
+
+    await user.click(screen.getByRole('button', { name: 'Archiwizuj klasę Akcje' }));
+
+    const akcjeSection = screen.getByRole('region', { name: 'Akcje' });
+    expect(await within(akcjeSection).findByRole('alert')).toHaveTextContent(texts.commandError);
+    expect(screen.getByRole('heading', { level: 3, name: 'Akcje' })).toBeInTheDocument();
+  });
+
+  it('shows role="alert" and keeps holding edit form open with typed name when save throws (A1)', async () => {
+    const user = userEvent.setup();
+    await renderClassesView(user, nextDbName());
+    await screen.findByRole('heading', { level: 3, name: 'Gotówka' });
+
+    const cashSection = screen.getByRole('region', { name: 'Gotówka' });
+    await user.type(within(cashSection).getByLabelText(texts.holdingNameLabel), 'Lokata');
+    await user.click(within(cashSection).getByRole('button', { name: texts.addHoldingButton }));
+    expect(await within(cashSection).findByText('Lokata')).toBeInTheDocument();
+
+    serviceOverrides.current.updateHolding = vi.fn().mockRejectedValue(new Error('write failed'));
+
+    await user.click(within(cashSection).getByRole('button', { name: 'Edytuj pozycję Lokata' }));
+    const editHoldingInput = within(cashSection).getAllByLabelText(texts.holdingNameLabel)[0]!;
+    await user.clear(editHoldingInput);
+    await user.type(editHoldingInput, 'Lokata VIP');
+    await user.click(within(cashSection).getByRole('button', { name: texts.saveButton }));
+
+    expect(await within(cashSection).findByRole('alert')).toHaveTextContent(texts.commandError);
+    expect(editHoldingInput).toBeInTheDocument();
+    expect(editHoldingInput).toHaveValue('Lokata VIP');
   });
 });

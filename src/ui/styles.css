@@ -129,11 +129,19 @@ body {
   min-width: 0;
 }
 
-.class-title-group h2 {
+.class-title-group h3 {
   margin: 0;
   font-size: 1.125rem;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+.command-error {
+  padding: 0.5rem 1.25rem 0;
+}
+
+.archived-item-error {
+  flex-basis: 100%;
 }
 
 .color-dot {

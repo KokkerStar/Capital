@@ -1,4 +1,4 @@
-import { useId, type JSX } from 'react';
+import { useId, useState, type JSX } from 'react';
 import type { AssetClass, Holding } from '../domain';
 import { itemLabel, texts } from './texts';
 
@@ -18,7 +18,26 @@ export function ArchivedSection({
   onRestoreHolding,
 }: ArchivedSectionProps): JSX.Element {
   const headingId = useId();
+  const [failedKey, setFailedKey] = useState<string | null>(null);
   const isEmpty = archivedClasses.length === 0 && archivedHoldings.length === 0;
+
+  async function handleRestoreClass(id: string): Promise<void> {
+    setFailedKey(null);
+    try {
+      await onRestoreClass(id);
+    } catch {
+      setFailedKey(`class:${id}`);
+    }
+  }
+
+  async function handleRestoreHolding(id: string): Promise<void> {
+    setFailedKey(null);
+    try {
+      await onRestoreHolding(id);
+    } catch {
+      setFailedKey(`holding:${id}`);
+    }
+  }
 
   return (
     <section className="archived-section" aria-labelledby={headingId}>
@@ -49,11 +68,16 @@ export function ArchivedSection({
                       className="btn btn-secondary"
                       aria-label={itemLabel('restore', 'class', assetClass.name)}
                       onClick={() => {
-                        void onRestoreClass(assetClass.id);
+                        void handleRestoreClass(assetClass.id);
                       }}
                     >
                       {texts.restoreButton}
                     </button>
+                    {failedKey === `class:${assetClass.id}` ? (
+                      <p className="field-error archived-item-error" role="alert">
+                        {texts.commandError}
+                      </p>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -78,11 +102,16 @@ export function ArchivedSection({
                         className="btn btn-secondary"
                         aria-label={itemLabel('restore', 'holding', holding.name)}
                         onClick={() => {
-                          void onRestoreHolding(holding.id);
+                          void handleRestoreHolding(holding.id);
                         }}
                       >
                         {texts.restoreButton}
                       </button>
+                      {failedKey === `holding:${holding.id}` ? (
+                        <p className="field-error archived-item-error" role="alert">
+                          {texts.commandError}
+                        </p>
+                      ) : null}
                     </li>
                   );
                 })}
