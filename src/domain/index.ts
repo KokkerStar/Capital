@@ -80,3 +80,27 @@ export {
   type TransactionInput,
 } from './budget/validation';
 export { balanceAt, buildLedger, effectiveDate, type LedgerRow } from './budget/ledger';
+export {
+  isInPeriod,
+  periodDays,
+  periodMonths,
+  periodRange,
+  type BudgetPeriod,
+} from './budget/period';
+export {
+  planAmount,
+  planRowTotals,
+  planSectionTotals,
+  toBeAllocated,
+  type MonthArray,
+  type PlanTotals,
+} from './budget/plan';
+export {
+  categoryPerformance,
+  periodTotals,
+  ratioBp,
+  savingsRateBp,
+  type CategoryPerformance,
+  type PeriodTotals,
+} from './budget/performance';
+export { sortByPerformance, topCategories, type ChartSlice } from './budget/charts';
