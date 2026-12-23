@@ -730,9 +730,7 @@ describe('CapitalProvider', () => {
       expect(screen.getByTestId('holdings')).toHaveTextContent('Pozycja B');
     });
 
-    const afterSwitch = snapshots
-      .slice(beforeSwitchIndex)
-      .filter((s) => s.assetClassId === classB);
+    const afterSwitch = snapshots.slice(beforeSwitchIndex).filter((s) => s.assetClassId === classB);
     expect(afterSwitch.length).toBeGreaterThanOrEqual(2);
     expect(afterSwitch[0]?.holdings).toBeUndefined();
     for (const entry of afterSwitch) {

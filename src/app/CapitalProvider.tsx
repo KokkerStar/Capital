@@ -34,9 +34,7 @@ export type AppStatus =
   | { state: 'error'; reason: 'storageUnavailable' | 'outdated' | 'unknown' };
 
 export type SnapshotState =
-  | { state: 'loading' }
-  | { state: 'ready'; snapshot: PortfolioSnapshot }
-  | { state: 'error' };
+  { state: 'loading' } | { state: 'ready'; snapshot: PortfolioSnapshot } | { state: 'error' };
 
 interface CapitalContextValue {
   status: AppStatus;

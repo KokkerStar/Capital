@@ -7,7 +7,8 @@ export const texts = {
   loading: 'Wczytywanie…',
   storageUnavailable:
     'Ta przeglądarka nie pozwala zapisywać danych lokalnie (np. w trybie prywatnym). Otwórz Capital w zwykłym oknie.',
-  outdatedError: 'Capital otwarto w nowszej wersji w innej karcie. Odśwież stronę, żeby dalej pracować.',
+  outdatedError:
+    'Capital otwarto w nowszej wersji w innej karcie. Odśwież stronę, żeby dalej pracować.',
   unknownError: 'Coś poszło nie tak. Odśwież stronę.',
   commandError: 'Nie udało się zapisać zmian. Odśwież stronę i spróbuj ponownie.',
 

@@ -15,7 +15,12 @@ interface HoldingItemProps {
   onArchive: (id: string) => Promise<void>;
 }
 
-export function HoldingItem({ holding, latest, onUpdate, onArchive }: HoldingItemProps): JSX.Element {
+export function HoldingItem({
+  holding,
+  latest,
+  onUpdate,
+  onArchive,
+}: HoldingItemProps): JSX.Element {
   const [isEditing, setIsEditing] = useState(false);
   const [isValuationsOpen, setIsValuationsOpen] = useState(false);
   const [commandFailed, setCommandFailed] = useState(false);

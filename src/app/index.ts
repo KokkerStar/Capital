@@ -19,8 +19,4 @@ export {
   type ImportPreview,
   type ValuationDraft,
 } from './capitalService';
-export {
-  getPersistenceState,
-  requestPersistence,
-  type PersistenceState,
-} from './persistence';
+export { getPersistenceState, requestPersistence, type PersistenceState } from './persistence';

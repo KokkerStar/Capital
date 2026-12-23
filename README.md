@@ -1,6 +1,14 @@
 # Capital
 
-Capital to aplikacja webowa PWA (local-first) do śledzenia alokacji kapitału i domowego budżetu. Wszystkie dane użytkownika zostają wyłącznie w jego przeglądarce.
+Capital to aplikacja webowa PWA (local-first) do śledzenia alokacji kapitału i domowego budżetu. Wszystkie dane użytkownika zostają wyłącznie w jego przeglądarce (IndexedDB) — aplikacja nie wysyła ich na żaden serwer, dlatego warto regularnie pobierać kopię zapasową JSON.
+
+## Funkcje (v0.1.0)
+
+- **Klasy aktywów i pozycje:** 4 domyślne klasy na start (z pełną edycją), dodawanie własnych klas i pozycji, archiwizacja i przywracanie.
+- **Wyceny z historią:** ręczne dodawanie, edycja i usuwanie wycen pozycji (w tym wartości ujemnych), z automatycznym wyborem najnowszej wyceny.
+- **Pulpit kapitału:** kapitał netto, data ostatniej aktualizacji, wykres pierścieniowy i tabela udziałów % według klas lub pozycji oraz lista pozycji poza wykresem.
+- **Kopia zapasowa i trwałość:** eksport i import pełnej kopii JSON z walidacją i podglądem oraz możliwość włączenia trwałego przechowywania w przeglądarce.
+- **PWA offline:** instalacja na urządzeniu i pełne działanie bez dostępu do sieci.
 
 ## Komendy
 
