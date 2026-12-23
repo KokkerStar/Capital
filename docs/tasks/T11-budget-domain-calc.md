@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-23 (razem z D15) · bez osobnego planu (tylko warstwa `domain/`)
+`done` · zmergowane na `main` 2026-12-23 (PR #25, merge `9bf4806`) · bez osobnego planu
 
 ## Cel
 
