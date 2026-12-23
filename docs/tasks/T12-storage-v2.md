@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · czeka na akceptację Człowieka (razem z decyzją D16 w [`PLAN.md`](../../PLAN.md) §8) · plan zostanie dopisany po akceptacji
+`approved` · zaakceptowane przez Człowieka 2026-12-23 (razem z D16) · plan: [`T12-storage-v2.plan.md`](T12-storage-v2.plan.md)
 
 ## Cel
 
@@ -10,7 +10,7 @@ Baza IndexedDB przechowuje dane budżetu obok danych kapitału. Istniejące dane
 
 ## Kontekst
 
-- [`PLAN.md`](../../PLAN.md): §4 „Etap 2 (schemat v2)”, §6 (backup ze starszym `schemaVersion` → migracja w pamięci), §8 D12, D14, **D16 (proponowana w tym PR)**.
+- [`PLAN.md`](../../PLAN.md): §4 „Etap 2 (schemat v2)”, §6 (backup ze starszym `schemaVersion` → migracja w pamięci), §8 D12, D14, **D16**.
 - Na `main`:
   - `src/storage/` (`openCapitalDb`, `SCHEMA_VERSION = 1`, `MIGRATIONS`, `runMigrations`, repozytoria v1, `exportAll`/`replaceAll` na 4 store'y, `ensureSeeded`);
   - `src/domain/backup/backup.ts` (`BACKUP_SCHEMA_VERSION = 1`, `migrateBackup` jako tożsamość, `parseBackup`, `serializeBackup`, `countBackup`);
