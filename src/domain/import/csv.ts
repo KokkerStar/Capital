@@ -85,5 +85,11 @@ export function parseCsv(input: string): RawCell[][] {
     endRow();
   }
 
-  return rows.filter((r) => r.some((cell) => cell !== null && cell !== ''));
+  // Puste wiersze na początku i w środku zostają (numeracja jak w pliku); usuwamy tylko końcowe.
+  const isBlank = (r: RawCell[]) => r.every((cell) => cell === null);
+  let end = rows.length;
+  while (end > 0 && isBlank(rows[end - 1]!)) {
+    end--;
+  }
+  return rows.slice(0, end);
 }
