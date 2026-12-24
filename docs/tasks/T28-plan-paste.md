@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · Człowiek wybrał wariant „Wklejanie tabeli (Ctrl+C, Ctrl+V)” 2026-12-24. `done` po merge'u PR z tym plikiem.
+`done` · Człowiek wybrał wariant „Wklejanie tabeli (Ctrl+C, Ctrl+V)” 2026-12-24. PR #54 zmergowany 2026-12-24.
 
 ## Cel
 
