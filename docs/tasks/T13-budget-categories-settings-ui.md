@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · czeka na akceptację Człowieka (razem z decyzją D17 w [`PLAN.md`](../../PLAN.md) §8) · plan zostanie dopisany po akceptacji
+`approved` · zaakceptowane przez Człowieka 2026-12-24 (razem z D17) · plan: [`T13-budget-categories-settings-ui.plan.md`](T13-budget-categories-settings-ui.plan.md)
 
 ## Cel
 
@@ -10,7 +10,7 @@ Użytkownik otwiera nową zakładkę „Budżet” i zarządza kategoriami trzec
 
 ## Kontekst
 
-- [`PLAN.md`](../../PLAN.md): §4 Etap 2, §5 (zakładka Settings, reguła 4), §8 D14, D16, **D17 (proponowana w tym PR)**.
+- [`PLAN.md`](../../PLAN.md): §4 Etap 2, §5 (zakładka Settings, reguła 4), §8 D14, D16, **D17**.
 - Na `main`:
   - `src/domain/budget/` (typy, `defaultBudgetSettings`, `validateBudgetCategory`, `validateBudgetSettings`);
   - `src/storage/` v2 z T12 (repozytoria `listBudgetCategories`, `putBudgetCategory`, `getSettings`/`putSettings`);
@@ -87,7 +87,6 @@ Reguły:
 ## Pliki
 
 ```
-PLAN.md                                        (tylko D17: proponowana → zatwierdzona, jeśli Człowiek zaakceptuje)
 src/domain/budget/validation.ts                + validation.test.ts
 src/domain/index.ts
 src/storage/repositories.ts                    + repositories.test.ts
