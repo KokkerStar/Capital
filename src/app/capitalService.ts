@@ -14,6 +14,7 @@ import {
   validateBudgetCategory,
   validateBudgetSettings,
   validatePlanEntry,
+  validateTransaction,
   validateHolding,
   validateValuation,
   type AppSettings,
@@ -24,6 +25,7 @@ import {
   type BackupIssue,
   type BudgetCategory,
   type BudgetCategoryInput,
+  type BudgetKind,
   type BudgetPlanEntry,
   type BudgetSettings,
   type BudgetValidationIssue,
@@ -32,29 +34,34 @@ import {
   type IsoDate,
   type IsoMonth,
   type Result,
+  type Transaction,
   type ValidationIssue,
   type Valuation,
   type ValuationInput,
 } from '../domain';
 import {
   deletePlanEntry,
+  deleteTransaction,
   deleteValuation,
   exportAll,
   getAssetClass,
   getBudgetCategory,
   getHolding,
   getPlanEntry,
+  getTransaction,
   getSettings,
   listAssetClasses,
   listBudgetCategories,
   listHoldings,
   listPlanEntries,
+  listTransactions,
   listValuations,
   putAssetClass,
   putBudgetCategories,
   putBudgetCategory,
   putHolding,
   putPlanEntry,
+  putTransaction,
   putSettings,
   putValuation,
   replaceAll,
@@ -71,6 +78,14 @@ export type ValuationDraft = { date: IsoDate; amountMinor: number };
 
 export type CommandResult<T> = Result<T, ValidationIssue[]>;
 export type BudgetCommandResult<T> = Result<T, BudgetValidationIssue[]>;
+
+export type TransactionDraft = {
+  date: IsoDate;
+  kind: BudgetKind;
+  categoryId: string;
+  amountMinor: number;
+  details?: string;
+};
 
 export interface ImportPreview {
   file: BackupFile;
@@ -113,6 +128,11 @@ export interface CapitalService {
     month: IsoMonth,
     amountMinor: number,
   ): Promise<BudgetCommandResult<BudgetPlanEntry | null>>;
+
+  listTransactions(opts?: { from?: IsoDate; to?: IsoDate }): Promise<Transaction[]>;
+  addTransaction(input: TransactionDraft): Promise<BudgetCommandResult<Transaction>>;
+  updateTransaction(id: string, input: TransactionDraft): Promise<BudgetCommandResult<Transaction>>;
+  deleteTransaction(id: string): Promise<void>;
 
   exportBackup(): Promise<{ fileName: string; json: string }>;
   previewImport(text: string): Promise<Result<ImportPreview, BackupIssue[]>>;
@@ -198,6 +218,37 @@ function validateValuationDraft(
   }
 
   return validation;
+}
+
+/**
+ * Waliduje szkic transakcji (D19): kategoria musi być aktywna albo, przy edycji, równa obecnej.
+ */
+async function validateTransactionDraft(
+  db: CapitalDatabase,
+  input: TransactionDraft,
+  currentCategoryId?: string,
+): Promise<Result<TransactionDraft, BudgetValidationIssue[]>> {
+  const candidate =
+    input.categoryId.trim().length > 0 ? await getBudgetCategory(db, input.categoryId) : undefined;
+  const allowed =
+    candidate !== undefined && (!candidate.archived || candidate.id === currentCategoryId)
+      ? candidate
+      : undefined;
+
+  const validation = validateTransaction({ ...input, currency: BASE_CURRENCY }, allowed);
+  if (!validation.ok) {
+    return validation;
+  }
+  const value: TransactionDraft = {
+    date: validation.value.date,
+    kind: validation.value.kind,
+    categoryId: validation.value.categoryId,
+    amountMinor: validation.value.amountMinor,
+  };
+  if (validation.value.details !== undefined) {
+    value.details = validation.value.details;
+  }
+  return ok(value);
 }
 
 export function resolveAppDeps(deps?: Partial<AppDeps>): AppDeps {
@@ -593,6 +644,58 @@ export function createCapitalService(db: CapitalDatabase, deps?: Partial<AppDeps
           };
       await putPlanEntry(db, record);
       return ok(record);
+    },
+
+    async listTransactions(opts) {
+      return listTransactions(db, opts);
+    },
+
+    async addTransaction(input) {
+      const validation = await validateTransactionDraft(db, input);
+      if (!validation.ok) {
+        return validation;
+      }
+      const timestamp = resolvedDeps.now();
+      const record: Transaction = {
+        id: resolvedDeps.newId(),
+        ...validation.value,
+        currency: BASE_CURRENCY,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      };
+      await putTransaction(db, record);
+      return ok(record);
+    },
+
+    async updateTransaction(id, input) {
+      const existing = await getTransaction(db, id);
+      if (!existing) {
+        throw new NotFoundError(`Transaction "${id}" not found`);
+      }
+      const validation = await validateTransactionDraft(db, input, existing.categoryId);
+      if (!validation.ok) {
+        return validation;
+      }
+      const record: Transaction = {
+        id: existing.id,
+        ...validation.value,
+        currency: existing.currency,
+        createdAt: existing.createdAt,
+        updatedAt: resolvedDeps.now(),
+      };
+      if (existing.importBatchId !== undefined) {
+        record.importBatchId = existing.importBatchId;
+      }
+      await putTransaction(db, record);
+      return ok(record);
+    },
+
+    async deleteTransaction(id) {
+      const existing = await getTransaction(db, id);
+      if (!existing) {
+        throw new NotFoundError(`Transaction "${id}" not found`);
+      }
+      await deleteTransaction(db, id);
     },
 
     async exportBackup() {

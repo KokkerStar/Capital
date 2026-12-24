@@ -16,6 +16,7 @@ import {
   type Holding,
   type IsoDate,
   type PortfolioSnapshot,
+  type Transaction,
   type Valuation,
 } from '../domain';
 import {
@@ -238,6 +239,25 @@ export function CapitalProvider({
           bump();
         }
         return result;
+      },
+      listTransactions: (opts) => rawService.listTransactions(opts),
+      async addTransaction(input) {
+        const result = await rawService.addTransaction(input);
+        if (result.ok) {
+          bump();
+        }
+        return result;
+      },
+      async updateTransaction(id, input) {
+        const result = await rawService.updateTransaction(id, input);
+        if (result.ok) {
+          bump();
+        }
+        return result;
+      },
+      async deleteTransaction(id) {
+        await rawService.deleteTransaction(id);
+        bump();
       },
       exportBackup: () => rawService.exportBackup(),
       previewImport: (text) => rawService.previewImport(text),
@@ -566,4 +586,39 @@ export function usePlanEntries(year: number): BudgetPlanEntry[] | undefined {
   return service && state && state.service === service && state.year === year
     ? state.items
     : undefined;
+}
+
+interface TransactionsQueryState {
+  service: CapitalService;
+  to: IsoDate | undefined;
+  items: Transaction[];
+}
+
+export function useTransactions(opts?: { to?: IsoDate }): Transaction[] | undefined {
+  const { service, version } = useCapitalContext();
+  const to = opts?.to;
+  const [state, setState] = useState<TransactionsQueryState | undefined>(undefined);
+
+  useEffect(() => {
+    if (!service) {
+      return;
+    }
+    setState((prev) => (prev && prev.service === service && prev.to === to ? prev : undefined));
+    let cancelled = false;
+    service
+      .listTransactions(to !== undefined ? { to } : undefined)
+      .then((result) => {
+        if (!cancelled) {
+          setState({ service, to, items: result });
+        }
+      })
+      .catch(() => {
+        // Błąd po unieważnieniu efektu (np. zamknięta baza przy odmontowaniu).
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [service, version, to]);
+
+  return service && state && state.service === service && state.to === to ? state.items : undefined;
 }

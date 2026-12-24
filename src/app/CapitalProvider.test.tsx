@@ -22,6 +22,7 @@ import {
   usePlanEntries,
   usePortfolioSnapshot,
   useToday,
+  useTransactions,
   useValuations,
 } from './CapitalProvider';
 import type { CapitalService } from './capitalService';
@@ -838,6 +839,57 @@ describe('CapitalProvider', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('plan')).toHaveTextContent('12345');
+    });
+  });
+
+  it('re-renders useTransactions after addTransaction and deleteTransaction', async () => {
+    const dbName = nextDbName();
+    let capturedService: CapitalService | undefined;
+
+    function TxProbe(): JSX.Element {
+      const items = useTransactions();
+      return (
+        <span data-testid="tx">{items === undefined ? 'loading' : `count:${items.length}`}</span>
+      );
+    }
+
+    render(
+      <CapitalProvider dbName={dbName}>
+        <Probe
+          onService={(service) => {
+            capturedService = service;
+          }}
+        />
+        <TxProbe />
+      </CapitalProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('tx')).toHaveTextContent('count:0');
+    });
+
+    let txId = '';
+    await act(async () => {
+      const cat = await capturedService!.createBudgetCategory({ kind: 'income', name: 'Wpływ A' });
+      if (!cat.ok) throw new Error('setup');
+      const tx = await capturedService!.addTransaction({
+        date: '2026-12-10',
+        kind: 'income',
+        categoryId: cat.value.id,
+        amountMinor: 100,
+      });
+      if (!tx.ok) throw new Error('setup');
+      txId = tx.value.id;
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('tx')).toHaveTextContent('count:1');
+    });
+
+    await act(async () => {
+      await capturedService!.deleteTransaction(txId);
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('tx')).toHaveTextContent('count:0');
     });
   });
 });
