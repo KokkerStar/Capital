@@ -122,6 +122,7 @@ export {
   type ImportIssueCode,
   type ImportParseError,
   type ImportRowIssue,
+  type ImportBatch,
   type ImportTransactionDraft,
   type RawCell,
   type RawSheet,

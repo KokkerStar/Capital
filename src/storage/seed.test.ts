@@ -39,7 +39,7 @@ describe('storage/seed', () => {
       id: 'app',
       baseCurrency: 'PLN',
       locale: 'pl-PL',
-      schemaVersion: 2,
+      schemaVersion: 3,
     });
     expect(await db.count('budgetCategories')).toBe(0);
     expect(await db.count('budgetPlanEntries')).toBe(0);

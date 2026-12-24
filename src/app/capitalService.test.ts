@@ -610,6 +610,7 @@ describe('capitalService', () => {
           budgetCategories: 2,
           budgetPlanEntries: 2,
           transactions: 3,
+          importBatches: 1,
         });
         expect(preview.value.current).toEqual({
           assetClasses: beforeClasses.length,
@@ -618,6 +619,7 @@ describe('capitalService', () => {
           budgetCategories: 0,
           budgetPlanEntries: 0,
           transactions: 0,
+          importBatches: 0,
         });
       }
 

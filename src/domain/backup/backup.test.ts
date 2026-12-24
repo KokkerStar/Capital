@@ -10,6 +10,7 @@ import {
 import {
   makeSyntheticBackupData,
   makeSyntheticBackupFileV1,
+  makeSyntheticBackupFileV2,
   makeSyntheticCapitalData,
 } from './test-fixtures';
 
@@ -36,6 +37,7 @@ describe('backup serialization and helpers', () => {
       budgetCategories: 2,
       budgetPlanEntries: 2,
       transactions: 3,
+      importBatches: 1,
     });
   });
 
@@ -49,6 +51,7 @@ describe('backup serialization and helpers', () => {
       budgetCategories: [...data.budgetCategories].reverse(),
       budgetPlanEntries: [...data.budgetPlanEntries].reverse(),
       transactions: [...data.transactions].reverse(),
+      importBatches: [...data.importBatches].reverse(),
     };
     const originalHoldingIds = reversed.holdings.map((h) => h.id);
 
@@ -119,7 +122,7 @@ describe('parseBackup', () => {
 
   it('returns newerSchema for schemaVersion > BACKUP_SCHEMA_VERSION and unsupportedSchema for 0 or string', () => {
     const newer = makeRawBackup();
-    newer.schemaVersion = 3;
+    newer.schemaVersion = 4;
     const resNewer = parseBackup(JSON.stringify(newer));
     expect(resNewer.ok).toBe(false);
     if (!resNewer.ok) {
@@ -283,12 +286,13 @@ function budgetOf(raw: Record<string, unknown>): {
 }
 
 describe('parseBackup — budget (schema v2)', () => {
-  it('migrates a v1 file (no budget fields) to v2 with empty budget arrays', () => {
+  it('migrates a v1 file (no budget fields) to v3 with empty budget arrays and batches', () => {
     const result = parseBackup(JSON.stringify(makeSyntheticBackupFileV1(EXPORTED_AT)));
 
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.value.schemaVersion).toBe(2);
+      expect(result.value.schemaVersion).toBe(3);
+      expect(result.value.data.importBatches).toEqual([]);
       expect(result.value.data).toEqual(makeSyntheticCapitalData());
       expect(result.value.data.budgetCategories).toEqual([]);
       expect(result.value.data.budgetPlanEntries).toEqual([]);
@@ -418,5 +422,59 @@ describe('parseBackup — budget (schema v2)', () => {
     if (!result.ok) {
       expect(result.error).toEqual([{ path: 'data.transactions', code: 'invalidField' }]);
     }
+  });
+});
+
+describe('parseBackup — import batches (schema v3)', () => {
+  it('migrates a v2 file to v3 with an empty batch list and keeps importBatchId on records', () => {
+    const result = parseBackup(JSON.stringify(makeSyntheticBackupFileV2(EXPORTED_AT)));
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.schemaVersion).toBe(3);
+      expect(result.value.data).toEqual({ ...makeSyntheticBackupData(), importBatches: [] });
+    }
+  });
+
+  it('round-trips v3 with an import batch', () => {
+    const data = makeSyntheticBackupData();
+    const result = parseBackup(serializeBackup(data, EXPORTED_AT));
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.data.importBatches).toEqual(data.importBatches);
+      expect(result.value.data).toEqual(data);
+    }
+  });
+
+  it('reports invalid batch fields and duplicate batch ids', () => {
+    const raw = makeRawBackup();
+    const data = raw.data as { importBatches: Record<string, unknown>[] };
+    const batch = data.importBatches[0]!;
+    data.importBatches.push({ ...batch });
+    data.importBatches.push({
+      ...batch,
+      id: 'batch-x',
+      source: 'xls',
+      fileName: '',
+      counts: { transactions: -1, categories: 0 },
+    });
+    const result = parseBackup(JSON.stringify(raw));
+    expect(result).toEqual({
+      ok: false,
+      error: [
+        { path: 'data.importBatches[1].id', code: 'duplicateId' },
+        { path: 'data.importBatches[2].source', code: 'invalidField' },
+        { path: 'data.importBatches[2].fileName', code: 'invalidField' },
+        { path: 'data.importBatches[2].counts', code: 'invalidField' },
+      ],
+    });
+  });
+
+  it('reports invalidField when a v3 file lacks importBatches', () => {
+    const raw = makeRawBackup();
+    delete (raw.data as Record<string, unknown>).importBatches;
+    expect(parseBackup(JSON.stringify(raw))).toEqual({
+      ok: false,
+      error: [{ path: 'data.importBatches', code: 'invalidField' }],
+    });
   });
 });

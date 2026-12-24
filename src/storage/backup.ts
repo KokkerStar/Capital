@@ -9,6 +9,7 @@ const ALL_STORES = [
   'budgetCategories',
   'budgetPlanEntries',
   'transactions',
+  'importBatches',
 ] as const;
 
 export async function exportAll(db: CapitalDatabase): Promise<BackupData> {
@@ -21,6 +22,7 @@ export async function exportAll(db: CapitalDatabase): Promise<BackupData> {
     budgetCategories,
     budgetPlanEntries,
     transactions,
+    importBatches,
   ] = await Promise.all([
     tx.objectStore('settings').get('app'),
     tx.objectStore('assetClasses').getAll(),
@@ -29,6 +31,7 @@ export async function exportAll(db: CapitalDatabase): Promise<BackupData> {
     tx.objectStore('budgetCategories').getAll(),
     tx.objectStore('budgetPlanEntries').getAll(),
     tx.objectStore('transactions').getAll(),
+    tx.objectStore('importBatches').getAll(),
   ]);
   await tx.done;
 
@@ -44,10 +47,11 @@ export async function exportAll(db: CapitalDatabase): Promise<BackupData> {
     budgetCategories,
     budgetPlanEntries,
     transactions,
+    importBatches,
   };
 }
 
-/** Pełna zamiana danych we wszystkich 7 store'ach w jednej transakcji (D12): całość albo nic. */
+/** Pełna zamiana danych we wszystkich 8 store'ach w jednej transakcji (D12): całość albo nic. */
 export async function replaceAll(db: CapitalDatabase, data: BackupData): Promise<void> {
   const tx = db.transaction(ALL_STORES, 'readwrite');
   const settingsStore = tx.objectStore('settings');
@@ -57,6 +61,7 @@ export async function replaceAll(db: CapitalDatabase, data: BackupData): Promise
   const categoriesStore = tx.objectStore('budgetCategories');
   const planEntriesStore = tx.objectStore('budgetPlanEntries');
   const transactionsStore = tx.objectStore('transactions');
+  const importBatchesStore = tx.objectStore('importBatches');
 
   try {
     await Promise.all([
@@ -67,6 +72,7 @@ export async function replaceAll(db: CapitalDatabase, data: BackupData): Promise
       categoriesStore.clear(),
       planEntriesStore.clear(),
       transactionsStore.clear(),
+      importBatchesStore.clear(),
     ]);
 
     await settingsStore.put(data.settings);
@@ -87,6 +93,9 @@ export async function replaceAll(db: CapitalDatabase, data: BackupData): Promise
     }
     for (const item of data.transactions) {
       await transactionsStore.put(item);
+    }
+    for (const item of data.importBatches) {
+      await importBatchesStore.put(item);
     }
     await tx.done;
   } catch (error) {

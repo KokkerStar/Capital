@@ -1,5 +1,6 @@
 import type { BudgetKind } from '../budget/types';
 import type { IsoDate } from '../shared/dates';
+import type { RecordMeta } from '../shared/record';
 
 /** Komórka po normalizacji: daty jako ISO `YYYY-MM-DD`, puste jako null. */
 export type RawCell = string | number | boolean | null;
@@ -71,4 +72,15 @@ export interface TransactionImportReport {
     empty: number;
     duplicates: number;
   };
+}
+
+/** Paczka importu (T20, D23): rekord store'u `importBatches`. */
+export interface ImportBatch extends Omit<RecordMeta, 'importBatchId'> {
+  source: 'xlsx' | 'csv';
+  fileName: string;
+  /** ISO date-time z `deps.now()`. */
+  importedAt: string;
+  counts: { transactions: number; categories: number };
+  /** Nazwa pliku kopii zapasowej pobranej przed importem. */
+  backupRef: string;
 }
