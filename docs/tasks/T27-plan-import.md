@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zlecone przez Człowieka 2026-12-24 („Dodaj” na pytanie o import planu). `done` po merge'u PR z tym plikiem.
+`done` · PR #53 zmergowany 2026-12-24.
 
 ## Cel
 

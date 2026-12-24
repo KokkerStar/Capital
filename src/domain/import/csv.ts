@@ -29,14 +29,15 @@ function detectSeparator(text: string): ';' | ',' {
 
 /**
  * CSV (podzbiór RFC 4180): pola w cudzysłowie, `""` jako cudzysłów, CRLF/LF, BOM pomijany.
+ * Bez `separator` wybierany jest `;` albo `,`; tabele ze schowka podają tabulator.
  * Każda komórka to tekst albo null (puste pole); liczby i daty interpretuje T19.
  */
-export function parseCsv(input: string): RawCell[][] {
+export function parseCsv(input: string, fixedSeparator?: '\t'): RawCell[][] {
   const text = input.startsWith('\uFEFF') ? input.slice(1) : input;
   if (text.trim() === '') {
     return [];
   }
-  const separator = detectSeparator(text);
+  const separator = fixedSeparator ?? detectSeparator(text);
   const rows: RawCell[][] = [];
   let row: RawCell[] = [];
   let field = '';

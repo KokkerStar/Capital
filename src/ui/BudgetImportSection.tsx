@@ -21,6 +21,7 @@ import {
   type RawWorkbook,
 } from '../domain';
 import { BudgetPlanImport } from './BudgetPlanImport';
+import { BudgetPlanPaste } from './BudgetPlanPaste';
 import { downloadJsonFile } from './download';
 import { Segmented } from './Segmented';
 import {
@@ -367,7 +368,7 @@ export function BudgetImportSection(): JSX.Element {
       {isPlan && sheet && categories ? (
         <BudgetPlanImport
           key={sheetIndex}
-          sheet={sheet}
+          parse={(year) => parsePlanSheet(sheet, year)}
           categories={categories}
           onImported={(text) => {
             resetWizard();
@@ -375,6 +376,8 @@ export function BudgetImportSection(): JSX.Element {
           }}
         />
       ) : null}
+
+      {!workbook && categories ? <BudgetPlanPaste categories={categories} /> : null}
 
       {report && categories ? (
         <>

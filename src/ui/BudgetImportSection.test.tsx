@@ -12,6 +12,7 @@ import {
   planImportIssueText,
   planImportReplaceText,
   planImportTexts,
+  planPasteTexts,
   texts,
 } from './texts';
 
@@ -57,6 +58,13 @@ function count(label: string): string | null {
   const report = screen.getByRole('region', { name: importTexts.reportTitle });
   const term = within(report).getByText(label, { selector: 'dt' });
   return term.nextElementSibling?.textContent ?? null;
+}
+
+/** Nazwy kategorii z podglądu planu, bez nagłówków grup i sum. */
+function categoryNames(card: HTMLElement): (string | null | undefined)[] {
+  return [...card.querySelectorAll('.plan-import-status')].map(
+    (status) => status.previousSibling?.textContent,
+  );
 }
 
 describe('BudgetImportSection (via App)', () => {
@@ -232,7 +240,7 @@ describe('BudgetImportSection (via App)', () => {
       const { user, card } = await openPlanPreview();
       expect(screen.getByLabelText(importTexts.sheetLabel)).toHaveDisplayValue('Budget Planning');
       expect(screen.queryByLabelText(importTexts.headerRowLabel)).toBeNull();
-      expect(within(card).getAllByRole('rowheader')).toHaveLength(3);
+      expect(categoryNames(card)).toEqual(['Wpływ A', 'Wydatek A', 'Wydatek B']);
       expect(
         within(card).getByText(
           planImportIssueText({ row: 5, code: 'negative', month: `${YEAR}-02` }),
@@ -240,7 +248,7 @@ describe('BudgetImportSection (via App)', () => {
       ).toBeInTheDocument();
 
       await user.click(within(card).getByLabelText(planImportTexts.skipEmpty));
-      expect(within(card).getAllByRole('rowheader')).toHaveLength(2);
+      expect(categoryNames(card)).toEqual(['Wpływ A', 'Wydatek A']);
       await user.click(within(card).getByRole('button', { name: planImportButton(3, YEAR) }));
 
       expect(await screen.findByText(/Zapisano plan .* 3 kwoty, nowe kategorie: 2/)).toBeVisible();
@@ -263,9 +271,47 @@ describe('BudgetImportSection (via App)', () => {
       await upload(user);
       await user.click(await screen.findByRole('button', { name: planImportTexts.targetPlan }));
       expect(await screen.findByText(planImportReplaceText(1))).toBeInTheDocument();
-      expect(
-        screen.getAllByText(`· ${planImportTexts.statusExisting}`, { exact: false }),
-      ).toHaveLength(3);
+      expect(screen.getAllByText(planImportTexts.statusExisting)).toHaveLength(3);
+    });
+  });
+
+  describe('pasted plan (T28)', () => {
+    const YEAR = new Date().getFullYear();
+
+    it('imports a pasted table into the chosen group and month', async () => {
+      const { user } = await openImport();
+      const field = screen.getByLabelText(planPasteTexts.fieldLabel);
+      await user.click(field);
+      await user.paste('Wpływ A\t1,125\t-\nWpływ B\t50\t85');
+
+      await user.selectOptions(screen.getByLabelText(planPasteTexts.kindLabel), 'income');
+      await user.selectOptions(screen.getByLabelText(planPasteTexts.firstMonthLabel), 'luty');
+      const card = screen.getByRole('region', { name: planImportTexts.title });
+      expect(categoryNames(card)).toEqual(['Wpływ A', 'Wpływ B']);
+      await user.click(within(card).getByRole('button', { name: planImportButton(3, YEAR) }));
+
+      expect(await screen.findByText(/Zapisano plan .* 3 kwoty, nowe kategorie: 2/)).toBeVisible();
+      expect(downloads).toHaveLength(1);
+      expect(field).toHaveValue('');
+
+      await user.click(screen.getByRole('button', { name: budgetTexts.tabPlan }));
+      await user.click(await screen.findByRole('button', { name: budgetTexts.planRangeYear }));
+      const row = (await screen.findByRole('rowheader', { name: 'Wpływ A' })).closest('tr')!;
+      expect(row.querySelectorAll('td')[1]!.textContent!.replace(/\s/g, ' ')).toBe('1125,00 zł');
+    });
+
+    it('asks only for what the table does not say and explains unusable text', async () => {
+      const { user } = await openImport();
+      const field = screen.getByLabelText(planPasteTexts.fieldLabel);
+      await user.click(field);
+      await user.paste('Wydatki\tsty\tlut\nWydatek A\t1\t2');
+      expect(screen.queryByLabelText(planPasteTexts.kindLabel)).toBeNull();
+      expect(screen.queryByLabelText(planPasteTexts.firstMonthLabel)).toBeNull();
+      expect(screen.getByRole('button', { name: planImportButton(2, YEAR) })).toBeEnabled();
+
+      await user.clear(field);
+      await user.paste('1\t2');
+      expect(screen.getByRole('alert')).toHaveTextContent(planPasteTexts.notRecognized);
     });
   });
 });
