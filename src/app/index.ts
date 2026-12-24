@@ -10,6 +10,7 @@ export {
   usePlanEntries,
   usePortfolioSnapshot,
   useToday,
+  useTransactions,
   useValuations,
   type AppStatus,
   type SnapshotState,
@@ -21,6 +22,7 @@ export {
   type CapitalService,
   type CommandResult,
   type ImportPreview,
+  type TransactionDraft,
   type ValuationDraft,
 } from './capitalService';
 export { getPersistenceState, requestPersistence, type PersistenceState } from './persistence';

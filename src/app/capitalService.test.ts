@@ -923,4 +923,166 @@ describe('capitalService', () => {
       ]);
     });
   });
+
+  describe('budget transactions', () => {
+    async function category(kind: 'income' | 'expense' | 'savings', name: string) {
+      const r = await service.createBudgetCategory({ kind, name });
+      if (!r.ok) throw new Error('setup');
+      return r.value;
+    }
+
+    it('adds a transaction with trimmed details and PLN currency', async () => {
+      const cat = await category('expense', 'Wydatek B');
+      const result = await service.addTransaction({
+        date: '2026-12-12',
+        kind: 'expense',
+        categoryId: cat.id,
+        amountMinor: 120_050,
+        details: ' Opis ',
+      });
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.value).toMatchObject({
+        date: '2026-12-12',
+        kind: 'expense',
+        categoryId: cat.id,
+        amountMinor: 120_050,
+        currency: 'PLN',
+        details: 'Opis',
+      });
+      expect(result.value.createdAt).toBe(result.value.updatedAt);
+    });
+
+    it('rejects zero amount, kind mismatch, archived or missing category and invalid date', async () => {
+      const expense = await category('expense', 'Wydatek B');
+      const archived = await category('expense', 'Wydatek Z');
+      await service.setBudgetCategoryArchived(archived.id, true);
+      const base = {
+        date: '2026-12-12',
+        kind: 'expense' as const,
+        categoryId: expense.id,
+        amountMinor: 100,
+      };
+
+      const zero = await service.addTransaction({ ...base, amountMinor: 0 });
+      const mismatch = await service.addTransaction({ ...base, kind: 'income' });
+      const arch = await service.addTransaction({ ...base, categoryId: archived.id });
+      const missing = await service.addTransaction({ ...base, categoryId: 'missing' });
+      const date = await service.addTransaction({ ...base, date: '2026-02-30' });
+
+      expect(zero).toEqual({
+        ok: false,
+        error: [{ field: 'amountMinor', code: 'mustBePositive' }],
+      });
+      expect(mismatch).toEqual({ ok: false, error: [{ field: 'kind', code: 'kindMismatch' }] });
+      expect(arch).toEqual({ ok: false, error: [{ field: 'categoryId', code: 'required' }] });
+      expect(missing).toEqual({ ok: false, error: [{ field: 'categoryId', code: 'required' }] });
+      expect(date).toEqual({ ok: false, error: [{ field: 'date', code: 'invalidDate' }] });
+      expect(await service.listTransactions()).toEqual([]);
+    });
+
+    it('accepts a future date', async () => {
+      const cat = await category('income', 'Wpływ A');
+      const result = await service.addTransaction({
+        date: '2030-01-01',
+        kind: 'income',
+        categoryId: cat.id,
+        amountMinor: 1,
+      });
+      expect(result.ok).toBe(true);
+    });
+
+    it('updates keeping id, createdAt and importBatchId; empty details removes the field', async () => {
+      const cat = await category('expense', 'Wydatek B');
+      const created = await service.addTransaction({
+        date: '2026-12-12',
+        kind: 'expense',
+        categoryId: cat.id,
+        amountMinor: 100,
+        details: 'Opis',
+      });
+      if (!created.ok) throw new Error('setup');
+      const { putTransaction } = await import('../storage');
+      await putTransaction(db, { ...created.value, importBatchId: 'batch-1' });
+
+      const updated = await service.updateTransaction(created.value.id, {
+        date: '2026-12-13',
+        kind: 'expense',
+        categoryId: cat.id,
+        amountMinor: 130_000,
+        details: '  ',
+      });
+
+      expect(updated.ok).toBe(true);
+      if (!updated.ok) return;
+      expect(updated.value.id).toBe(created.value.id);
+      expect(updated.value.createdAt).toBe(created.value.createdAt);
+      expect(updated.value.updatedAt > created.value.updatedAt).toBe(true);
+      expect(updated.value.importBatchId).toBe('batch-1');
+      expect(updated.value.amountMinor).toBe(130_000);
+      expect('details' in updated.value).toBe(false);
+    });
+
+    it('allows keeping the current archived category but not moving to another archived one', async () => {
+      const current = await category('expense', 'Wydatek B');
+      const other = await category('expense', 'Wydatek C');
+      const created = await service.addTransaction({
+        date: '2026-12-12',
+        kind: 'expense',
+        categoryId: current.id,
+        amountMinor: 100,
+      });
+      if (!created.ok) throw new Error('setup');
+      await service.setBudgetCategoryArchived(current.id, true);
+      await service.setBudgetCategoryArchived(other.id, true);
+      const draft = { date: '2026-12-12', kind: 'expense' as const, amountMinor: 200 };
+
+      expect(
+        (await service.updateTransaction(created.value.id, { ...draft, categoryId: current.id }))
+          .ok,
+      ).toBe(true);
+      expect(
+        await service.updateTransaction(created.value.id, { ...draft, categoryId: other.id }),
+      ).toEqual({ ok: false, error: [{ field: 'categoryId', code: 'required' }] });
+    });
+
+    it('throws NotFoundError when updating or deleting a missing transaction', async () => {
+      const cat = await category('income', 'Wpływ A');
+      await expect(
+        service.updateTransaction('missing', {
+          date: '2026-12-12',
+          kind: 'income',
+          categoryId: cat.id,
+          amountMinor: 1,
+        }),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      await expect(service.deleteTransaction('missing')).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it('deletes and lists transactions in an inclusive range ordered by D14', async () => {
+      const cat = await category('income', 'Wpływ A');
+      const ids: string[] = [];
+      for (const date of ['2026-11-30', '2026-12-01', '2026-12-31', '2027-01-01']) {
+        const r = await service.addTransaction({
+          date,
+          kind: 'income',
+          categoryId: cat.id,
+          amountMinor: 1,
+        });
+        if (!r.ok) throw new Error('setup');
+        ids.push(r.value.id);
+      }
+
+      const dec = await service.listTransactions({ from: '2026-12-01', to: '2026-12-31' });
+      expect(dec.map((t) => t.date)).toEqual(['2026-12-01', '2026-12-31']);
+
+      await service.deleteTransaction(ids[1]!);
+      expect((await service.listTransactions()).map((t) => t.date)).toEqual([
+        '2026-11-30',
+        '2026-12-31',
+        '2027-01-01',
+      ]);
+    });
+  });
 });

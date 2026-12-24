@@ -263,6 +263,7 @@ export const budgetTexts = {
   tabCategories: 'Kategorie',
   tabPlan: 'Plan',
   tabSettings: 'Ustawienia',
+  tabTransactions: 'Transakcje',
   loading: 'Wczytywanie…',
   kindTitles: { income: 'Wpływy', expense: 'Wydatki', savings: 'Oszczędności' } as Record<
     BudgetKind,
@@ -301,6 +302,42 @@ export const budgetTexts = {
     'listopad',
     'grudzień',
   ],
+  kindSingular: { income: 'Wpływ', expense: 'Wydatek', savings: 'Oszczędność' } as Record<
+    BudgetKind,
+    string
+  >,
+  previousMonth: 'Poprzedni miesiąc',
+  nextMonth: 'Następny miesiąc',
+  txMonthLabel: 'Miesiąc transakcji',
+  txSummaryLabel: 'Podsumowanie miesiąca',
+  txSummaryIncome: 'Wpływy',
+  txSummaryExpense: 'Wydatki',
+  txSummarySavings: 'Oszczędności',
+  txSummaryBalance: 'Saldo miesiąca',
+  txSummaryClosing: 'Saldo na koniec miesiąca',
+  txFilterKind: 'Rodzaj',
+  txFilterCategory: 'Kategoria',
+  txFilterAll: 'Wszystkie',
+  txAdd: 'Dodaj transakcję',
+  txListLabel: 'Transakcje miesiąca',
+  txEmpty: 'Brak transakcji w tym miesiącu.',
+  txNoCategories: 'Dodaj kategorie w zakładce Kategorie, aby zapisywać transakcje.',
+  txFormAddLegend: 'Nowa transakcja',
+  txFormEditLegend: 'Edycja transakcji',
+  txDateLabel: 'Data',
+  txKindLabel: 'Rodzaj',
+  txCategoryLabel: 'Kategoria',
+  txCategoryPlaceholder: 'Wybierz kategorię',
+  txAmountLabel: 'Kwota',
+  txDetailsLabel: 'Opis (opcjonalnie)',
+  txBalance: 'Saldo:',
+  txUnknownCategory: '(brak kategorii)',
+  txErrors: {
+    invalidDate: 'Podaj poprawną datę.',
+    category: 'Wybierz kategorię.',
+    positive: 'Wpisz kwotę większą od zera.',
+    detailsTooLong: 'Opis może mieć najwyżej 500 znaków.',
+  },
   settingsLegend: 'Ustawienia budżetu',
   startYearLabel: 'Rok startowy',
   shiftEnabledLabel: 'Przesuwaj późne wpływy na następny miesiąc',
@@ -349,4 +386,23 @@ export function budgetActionLabel(
 
 export function planCellLabel(categoryName: string, monthIndex: number, year: number): string {
   return `${categoryName}, ${budgetTexts.monthLong[monthIndex] ?? ''} ${year}`;
+}
+
+export function monthLabel(month: string): string {
+  const [year, m] = month.split('-');
+  return `${budgetTexts.monthLong[Number(m) - 1] ?? ''} ${year ?? ''}`;
+}
+
+export function shiftedNote(formattedDate: string): string {
+  return `liczone od ${formattedDate}`;
+}
+
+export function transactionActionLabel(
+  action: 'edit' | 'delete',
+  formattedDate: string,
+  categoryName: string,
+  formattedAmount: string,
+): string {
+  const prefix = action === 'edit' ? texts.editButton : texts.deleteButton;
+  return `${prefix}: ${formattedDate}, ${categoryName}, ${formattedAmount}`;
 }

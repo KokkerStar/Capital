@@ -2,9 +2,10 @@ import { useState, type JSX } from 'react';
 import { BudgetCategoriesSection } from './BudgetCategoriesSection';
 import { BudgetPlanSection } from './BudgetPlanSection';
 import { BudgetSettingsForm } from './BudgetSettingsForm';
+import { BudgetTransactionsSection } from './BudgetTransactionsSection';
 import { budgetTexts } from './texts';
 
-type BudgetTab = 'categories' | 'plan' | 'settings';
+type BudgetTab = 'categories' | 'plan' | 'transactions' | 'settings';
 
 export function BudgetScreen(): JSX.Element {
   const [tab, setTab] = useState<BudgetTab>('categories');
@@ -33,6 +34,14 @@ export function BudgetScreen(): JSX.Element {
         </button>
         <button
           type="button"
+          className={`nav-btn${tab === 'transactions' ? ' nav-btn-active' : ''}`}
+          aria-pressed={tab === 'transactions'}
+          onClick={() => setTab('transactions')}
+        >
+          {budgetTexts.tabTransactions}
+        </button>
+        <button
+          type="button"
           className={`nav-btn${tab === 'settings' ? ' nav-btn-active' : ''}`}
           aria-pressed={tab === 'settings'}
           onClick={() => setTab('settings')}
@@ -42,6 +51,7 @@ export function BudgetScreen(): JSX.Element {
       </div>
       {tab === 'categories' ? <BudgetCategoriesSection /> : null}
       {tab === 'plan' ? <BudgetPlanSection /> : null}
+      {tab === 'transactions' ? <BudgetTransactionsSection /> : null}
       {tab === 'settings' ? <BudgetSettingsForm /> : null}
     </section>
   );
