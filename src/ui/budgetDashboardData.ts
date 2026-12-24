@@ -1,5 +1,4 @@
 import {
-  apportion,
   categoryPerformance,
   periodDays,
   periodTotals,
@@ -7,7 +6,6 @@ import {
   savingsRateBp,
   sortByPerformance,
   sumMinor,
-  topCategories,
   type BudgetCategory,
   type BudgetKind,
   type BudgetPeriod,
@@ -22,29 +20,11 @@ import { budgetTexts } from './texts';
 
 const KINDS: readonly BudgetKind[] = ['income', 'expense', 'savings'];
 
-/** Kolory wycinków po kolejności (sloty 1–5 palety referencyjnej, zwalidowane: CVD, jasność). */
-export const SLICE_COLORS: readonly string[] = [
-  '#257de0',
-  '#f47230',
-  '#00b894',
-  '#f2a600',
-  '#ee7fac',
-];
-/** Kolor „Pozostałych”: neutralny szary, poza paletą kategorii. */
-export const OTHER_COLOR = '#8c8c8c';
-
-/**
- * Kolor do narysowania wycinka: slot palety jako zmienna CSS `--chart-N` (motyw ciemny ma
- * własne stopnie, T23), z kolorem jasnym jako wartością zapasową. Inne kolory bez zmian.
- */
-export function sliceFill(color: string): string {
-  const slot = SLICE_COLORS.indexOf(color);
-  return slot === -1 ? color : `var(--chart-${slot + 1}, ${color})`;
-}
-
 export interface DashboardRow extends CategoryPerformance {
   name: string;
   archived: boolean;
+  /** Plan − wykonanie; ujemne = ponad plan. */
+  toPlanMinor: number;
 }
 
 export interface DashboardSection {
@@ -55,14 +35,7 @@ export interface DashboardSection {
   complBp: number | null;
   remainingMinor: number;
   excessMinor: number;
-}
-
-export interface DashboardSlice {
-  id: string;
-  label: string;
-  amountMinor: number;
-  shareBp: number;
-  color: string;
+  toPlanMinor: number;
 }
 
 export interface BudgetDashboard {
@@ -70,7 +43,6 @@ export interface BudgetDashboard {
   savingsRateBp: number | null;
   days: { total: number; elapsed: number };
   sections: DashboardSection[];
-  charts: { kind: BudgetKind; slices: DashboardSlice[] }[];
 }
 
 export function buildBudgetDashboard(input: {
@@ -104,6 +76,7 @@ export function buildBudgetDashboard(input: {
         ...row,
         name: category?.name ?? budgetTexts.txUnknownCategory,
         archived: category?.archived ?? false,
+        toPlanMinor: row.budgetMinor - row.trackedMinor,
       };
     });
     const trackedMinor = sumMinor(rows.map((r) => r.trackedMinor));
@@ -116,30 +89,8 @@ export function buildBudgetDashboard(input: {
       complBp: ratioBp(trackedMinor, budgetMinor),
       remainingMinor: sumMinor(rows.map((r) => r.remainingMinor)),
       excessMinor: sumMinor(rows.map((r) => r.excessMinor)),
+      toPlanMinor: budgetMinor - trackedMinor,
     };
-  });
-
-  const charts = KINDS.map((kind) => {
-    const top = topCategories(performance, kind);
-    const shares = apportion(
-      top.map((s) => s.amountMinor),
-      10_000,
-    );
-    let colorIndex = 0;
-    const slices = top.map<DashboardSlice>((slice, index) => {
-      const isOther = slice.categoryId === 'other';
-      const color = isOther ? OTHER_COLOR : (SLICE_COLORS[colorIndex++] ?? OTHER_COLOR);
-      return {
-        id: slice.categoryId,
-        label: isOther
-          ? budgetTexts.dashOther
-          : (categoryById.get(slice.categoryId)?.name ?? budgetTexts.txUnknownCategory),
-        amountMinor: slice.amountMinor,
-        shareBp: shares[index] ?? 0,
-        color,
-      };
-    });
-    return { kind, slices };
   });
 
   return {
@@ -147,6 +98,5 @@ export function buildBudgetDashboard(input: {
     savingsRateBp: savingsRateBp(totals, settings.savingsRateMode),
     days: periodDays(period, today),
     sections,
-    charts,
   };
 }

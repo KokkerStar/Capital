@@ -7,7 +7,7 @@ import {
   type BudgetSettings,
   type Transaction,
 } from '../domain';
-import { buildBudgetDashboard, OTHER_COLOR, SLICE_COLORS, sliceFill } from './budgetDashboardData';
+import { buildBudgetDashboard } from './budgetDashboardData';
 
 const TS = '2026-01-01T00:00:00.000Z';
 const SETTINGS: BudgetSettings = {
@@ -98,6 +98,8 @@ describe('buildBudgetDashboard', () => {
     ]);
     expect(expense.remainingMinor).toBe(30_000);
     expect(expense.excessMinor).toBe(20_000);
+    expect(expense.rows.map((r) => r.toPlanMinor)).toEqual([-20_000, 30_000]);
+    expect(expense.toPlanMinor).toBe(10_000);
   });
 
   it('sums the whole year across months', () => {
@@ -127,26 +129,6 @@ describe('buildBudgetDashboard', () => {
     expect(dec.totals.incomeMinor).toBe(10_000);
   });
 
-  it('builds 5 colored slices plus Pozostałe with shares summing to 10000', () => {
-    const many = Array.from({ length: 7 }, (_, i) => cat(`Wydatek ${i}`, 'expense', i));
-    const view = build({
-      categories: many,
-      planEntries: [],
-      transactions: many.map((c, i) => tx('2026-12-10', 'expense', c.id, (i + 1) * 1_000)),
-    });
-
-    const slices = view.charts.find((c) => c.kind === 'expense')!.slices;
-    expect(slices).toHaveLength(6);
-    expect(slices.slice(0, 5).map((s) => s.color)).toEqual(SLICE_COLORS);
-    expect(slices[5]).toMatchObject({
-      id: 'other',
-      label: 'Pozostałe',
-      color: OTHER_COLOR,
-      amountMinor: 3_000,
-    });
-    expect(slices.reduce((sum, s) => sum + s.shareBp, 0)).toBe(10_000);
-  });
-
   it('has no savings rate without income and keeps empty sections', () => {
     const view = build({
       transactions: transactions.filter((t) => t.kind !== 'income'),
@@ -156,7 +138,6 @@ describe('buildBudgetDashboard', () => {
     expect(view.savingsRateBp).toBeNull();
     expect(view.sections.map((s) => s.kind)).toEqual(['income', 'expense', 'savings']);
     expect(view.sections[0]!.rows).toHaveLength(0);
-    expect(view.charts[0]!.slices).toEqual([]);
   });
 
   it('reports days like periodDays for today inside, before and after the period', () => {
@@ -180,17 +161,5 @@ describe('buildBudgetDashboard', () => {
     const names = view.sections[1]!.rows.map((r) => [r.name, r.archived]);
     expect(names).toContainEqual(['Wydatek Z', true]);
     expect(names.map(([n]) => n)).not.toContain('Wydatek Y');
-  });
-});
-
-describe('sliceFill', () => {
-  it('maps palette slots to theme variables with the light color as fallback', () => {
-    expect(sliceFill(SLICE_COLORS[0]!)).toBe(`var(--chart-1, ${SLICE_COLORS[0]})`);
-    expect(sliceFill(SLICE_COLORS[4]!)).toBe(`var(--chart-5, ${SLICE_COLORS[4]})`);
-  });
-
-  it('keeps other colors unchanged', () => {
-    expect(sliceFill(OTHER_COLOR)).toBe(OTHER_COLOR);
-    expect(sliceFill('#123456')).toBe('#123456');
   });
 });

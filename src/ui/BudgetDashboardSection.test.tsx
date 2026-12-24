@@ -90,7 +90,7 @@ describe('BudgetDashboardSection (via App)', () => {
     await user.click(await screen.findByRole('button', { name: budgetTexts.planModeEdit }));
     await setPlan(user, 'Wpływ A', '5000');
     await setPlan(user, 'Wydatek B', '1000');
-    await setPlan(user, 'Oszczędność C', '1000');
+    await setPlan(user, 'Oszczędność C', '500');
     await user.click(tab(budgetTexts.tabTransactions));
     await addTx(user, 'income', 'Wpływ A', '5000');
     await addTx(user, 'expense', 'Wydatek B', '1200');
@@ -107,43 +107,73 @@ describe('BudgetDashboardSection (via App)', () => {
       .join(' | ');
   }
 
-  function rowCells(table: HTMLElement, name: string): string[] {
+  function row(table: HTMLElement, name: string): HTMLElement {
     const header = within(table).getByRole('rowheader', { name: new RegExp(`^${name}`) });
-    return Array.from(header.closest('tr')!.querySelectorAll('td')).map((td) =>
-      norm(td.textContent),
-    );
+    return header.closest('tr')!;
   }
 
-  it('asks to add categories when there are none', async () => {
+  function rowCells(table: HTMLElement, name: string): HTMLElement[] {
+    return within(row(table, name)).getAllByRole('cell');
+  }
+
+  function rowText(table: HTMLElement, name: string): string[] {
+    return Array.from(row(table, name).children).map((cell) => norm(cell.textContent));
+  }
+
+  it('asks to add categories when there are none, and still shows the capital', async () => {
     await renderBudget();
     expect(await screen.findByText(budgetTexts.dashNoCategories)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: budgetTexts.dashCapitalTitle })).toBeInTheDocument();
   });
 
-  it('shows KPIs, performance tables and chart legends for the current month', async () => {
+  it('leads with the balance and shows the three kinds against the plan', async () => {
     const user = await renderBudget();
     await seed(user);
 
-    await screen.findByLabelText(budgetTexts.dashKpiLabel);
+    const list = await screen.findByLabelText(budgetTexts.dashKpiLabel);
+    expect(list.querySelectorAll('dt')).toHaveLength(4);
+    expect(list.querySelector('dt')).toHaveTextContent(budgetTexts.dashBalance);
+    expect(kpi(budgetTexts.dashBalance)).toMatch(
+      /^2600,00 zł \| Stopa oszczędności 20,00% · minęło \d+ z \d+ dni$/,
+    );
     expect(kpi('Wpływy')).toBe('5000,00 zł | z planu 5000,00 zł');
     expect(kpi('Wydatki')).toBe('1400,00 zł | z planu 1000,00 zł');
-    expect(kpi(budgetTexts.dashBalance)).toBe('2600,00 zł');
-    expect(kpi(budgetTexts.dashSavingsRate)).toBe(`20,00% | ${budgetTexts.savingsRateAllocated}`);
+    expect(kpi('Oszczędności')).toBe('1000,00 zł | z planu 500,00 zł');
+  });
+
+  it('shows performance in three columns and marks only overspent expenses', async () => {
+    const user = await renderBudget();
+    await seed(user);
+    await screen.findByLabelText(budgetTexts.dashKpiLabel);
 
     const expenses = screen.getByRole('table', { name: 'Wydatki' });
-    expect(rowCells(expenses, 'Wydatek B')).toEqual([
-      '1200,00 zł',
-      '1000,00 zł',
-      '120,00%',
-      '0,00 zł',
-      '200,00 zł',
+    expect(
+      within(expenses)
+        .getAllByRole('columnheader')
+        .map((th) => th.textContent),
+    ).toEqual(['Kategoria', 'Wykonanie', 'Do planu']);
+    expect(rowText(expenses, 'Wydatek B')).toEqual([
+      'Wydatek B 120,00% planu',
+      '1200,00 zł z 1000,00 zł',
+      '-200,00 zł',
     ]);
-    expect(rowCells(expenses, 'Wydatek C')).toEqual([
+    expect(rowText(expenses, 'Wydatek C')).toEqual([
+      'Wydatek C bez planu',
       '200,00 zł',
-      '0,00 zł',
-      budgetTexts.dashNoValue,
-      '0,00 zł',
-      '200,00 zł',
+      '-200,00 zł',
     ]);
+    expect(rowText(expenses, 'Razem')).toEqual([
+      'Razem 140,00% planu',
+      '1400,00 zł z 1000,00 zł',
+      '-400,00 zł',
+    ]);
+    for (const name of ['Wydatek B', 'Wydatek C', 'Razem']) {
+      expect(rowCells(expenses, name)[1]).toHaveClass('amount-negative');
+    }
+
+    const savings = screen.getByRole('table', { name: 'Oszczędności' });
+    expect(rowText(savings, 'Oszczędność C')[2]).toBe('-500,00 zł');
+    expect(rowCells(savings, 'Oszczędność C')[1]).not.toHaveClass('amount-negative');
 
     for (const kind of ['Wpływy', 'Wydatki', 'Oszczędności']) {
       expect(screen.getByRole('region', { name: `Tabela: ${kind}` })).toHaveAttribute(
@@ -151,13 +181,18 @@ describe('BudgetDashboardSection (via App)', () => {
         '0',
       );
     }
+  });
 
-    const legend = await screen.findByRole('list', { name: 'Wydatki' });
-    expect(
-      within(legend)
-        .getAllByRole('listitem')
-        .map((li) => norm(li.textContent)),
-    ).toEqual(['Wydatek B1200,00 zł · 85,71%', 'Wydatek C200,00 zł · 14,29%']);
+  it('draws no charts from transactions', async () => {
+    const user = await renderBudget();
+    await seed(user);
+    await screen.findByLabelText(budgetTexts.dashKpiLabel);
+
+    expect(screen.queryByText('Największe kategorie')).toBeNull();
+    expect(document.querySelector('svg.recharts-surface')).toBeNull();
+    await user.click(tab(budgetTexts.tabTransactions));
+    await screen.findByRole('button', { name: budgetTexts.txAdd });
+    expect(document.querySelector('svg.recharts-surface')).toBeNull();
   });
 
   it('switches to the whole year and to an empty year', async () => {
@@ -170,11 +205,11 @@ describe('BudgetDashboardSection (via App)', () => {
       budgetTexts.dashWholeYear,
     );
     expect(kpi('Wydatki')).toBe('1400,00 zł | z planu 1000,00 zł');
-    expect(kpi(budgetTexts.dashDays)).toMatch(/ z 36[56]$/);
+    expect(kpi(budgetTexts.dashBalance)).toMatch(/ z 36[56] dni$/);
 
     await user.click(screen.getByRole('button', { name: budgetTexts.previousYear }));
     expect(screen.getByLabelText(budgetTexts.dashYearLabel)).toHaveTextContent(String(YEAR - 1));
     expect(await screen.findAllByText(budgetTexts.dashEmptySection)).toHaveLength(3);
-    expect(screen.queryByRole('list', { name: 'Wydatki' })).toBeNull();
+    expect(kpi(budgetTexts.dashBalance)).toContain('Stopa oszczędności — ·');
   });
 });

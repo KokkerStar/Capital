@@ -19,7 +19,7 @@ const TABS: readonly { tab: BudgetTab; label: string }[] = [
   { tab: 'settings', label: budgetTexts.tabSettings },
 ];
 
-export function BudgetScreen(): JSX.Element {
+export function BudgetScreen({ onGoToClasses }: { onGoToClasses: () => void }): JSX.Element {
   const [tab, setTab] = useState<BudgetTab>('dashboard');
 
   return (
@@ -56,7 +56,7 @@ export function BudgetScreen(): JSX.Element {
           </button>
         ))}
       </div>
-      {tab === 'dashboard' ? <BudgetDashboardSection /> : null}
+      {tab === 'dashboard' ? <BudgetDashboardSection onGoToClasses={onGoToClasses} /> : null}
       {tab === 'categories' ? <BudgetCategoriesSection /> : null}
       {tab === 'plan' ? <BudgetPlanSection /> : null}
       {tab === 'transactions' ? <BudgetTransactionsSection /> : null}

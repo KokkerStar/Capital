@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState, type JSX } from 'react';
+import { useMemo, useState, type JSX } from 'react';
 import {
   useBudgetCategories,
   useBudgetSettings,
@@ -13,132 +13,112 @@ import {
   type BudgetKind,
   type BudgetPeriod,
 } from '../domain';
-import {
-  buildBudgetDashboard,
-  sliceFill,
-  type DashboardSection,
-  type DashboardSlice,
-} from './budgetDashboardData';
-import { budgetTexts, daysText, tableRegionLabel } from './texts';
-
-const BudgetDonutChart = lazy(() => import('./BudgetDonutChart'));
+import { BudgetCapitalCard } from './BudgetCapitalCard';
+import { buildBudgetDashboard, type DashboardSection } from './budgetDashboardData';
+import { budgetTexts, periodNoteText, tableRegionLabel } from './texts';
 
 function money(amountMinor: number): string {
   return formatMoney(amountMinor, BASE_CURRENCY);
 }
 
-function bp(value: number | null): string {
-  return value === null ? budgetTexts.dashNoValue : formatShareBp(value);
+interface PerformanceValues {
+  trackedMinor: number;
+  budgetMinor: number;
+  complBp: number | null;
+  toPlanMinor: number;
 }
 
-function negative(amountMinor: number, base = ''): string | undefined {
-  const cls = amountMinor < 0 ? `${base} amount-negative` : base;
-  return cls.trim() || undefined;
+function PerformanceRow({
+  name,
+  kind,
+  values,
+  archived = false,
+}: {
+  name: string;
+  kind: BudgetKind;
+  values: PerformanceValues;
+  archived?: boolean;
+}): JSX.Element {
+  // Ponad plan jest złą wiadomością tylko przy wydatkach (D32).
+  const overspent = kind === 'expense' && values.toPlanMinor < 0;
+  return (
+    <tr className={archived ? 'plan-row-archived' : undefined}>
+      <th scope="row">
+        {name}{' '}
+        <small>
+          {values.complBp === null
+            ? budgetTexts.dashNoPlan
+            : `${formatShareBp(values.complBp)} ${budgetTexts.dashOfPlanSuffix}`}
+        </small>
+      </th>
+      <td>
+        {money(values.trackedMinor)}
+        {values.budgetMinor !== 0 ? (
+          <>
+            {' '}
+            <small>
+              {budgetTexts.dashOfAmount} {money(values.budgetMinor)}
+            </small>
+          </>
+        ) : null}
+      </td>
+      <td className={overspent ? 'amount-negative' : undefined}>{money(values.toPlanMinor)}</td>
+    </tr>
+  );
 }
 
 function SectionTable({ section }: { section: DashboardSection }): JSX.Element {
   const title = budgetTexts.kindTitles[section.kind];
   return (
     <div
-      className="plan-table-wrapper"
+      className="dashboard-card performance-wrapper"
       role="region"
       aria-label={tableRegionLabel(title)}
       tabIndex={0}
     >
-      <table className="plan-table dashboard-table">
-        <caption>
-          <span className="table-pinned">{title}</span>
-        </caption>
+      <table className="performance-table">
+        <caption>{title}</caption>
         <thead>
           <tr>
-            <th scope="col" className="plan-sticky">
-              {budgetTexts.dashColCategory}
-            </th>
+            <th scope="col">{budgetTexts.dashColCategory}</th>
             <th scope="col">{budgetTexts.dashColTracked}</th>
-            <th scope="col">{budgetTexts.dashColBudget}</th>
-            <th scope="col">{budgetTexts.dashColCompl}</th>
-            <th scope="col">{budgetTexts.dashColRemaining}</th>
-            <th scope="col">{budgetTexts.dashColExcess}</th>
+            <th scope="col">{budgetTexts.dashColToPlan}</th>
           </tr>
         </thead>
         <tbody>
           {section.rows.length === 0 ? (
             <tr>
-              <td colSpan={6}>
-                <span className="empty-hint table-pinned">{budgetTexts.dashEmptySection}</span>
+              <td colSpan={3} className="performance-empty">
+                {budgetTexts.dashEmptySection}
               </td>
             </tr>
           ) : (
             section.rows.map((row) => (
-              <tr key={row.categoryId} className={row.archived ? 'plan-row-archived' : undefined}>
-                <th scope="row" className="plan-sticky">
-                  {row.name}
-                  {row.archived ? ` ${budgetTexts.planArchivedSuffix}` : ''}
-                </th>
-                <td className="plan-amount">{money(row.trackedMinor)}</td>
-                <td className="plan-amount">{money(row.budgetMinor)}</td>
-                <td className="plan-amount">{bp(row.complBp)}</td>
-                <td className="plan-amount">{money(row.remainingMinor)}</td>
-                <td className={negative(row.excessMinor > 0 ? -1 : 0, 'plan-amount')}>
-                  {money(row.excessMinor)}
-                </td>
-              </tr>
+              <PerformanceRow
+                key={row.categoryId}
+                name={row.archived ? `${row.name} ${budgetTexts.planArchivedSuffix}` : row.name}
+                kind={section.kind}
+                values={row}
+                archived={row.archived}
+              />
             ))
           )}
         </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row" className="plan-sticky">
-              {budgetTexts.dashTotal}
-            </th>
-            <td className="plan-amount">{money(section.trackedMinor)}</td>
-            <td className="plan-amount">{money(section.budgetMinor)}</td>
-            <td className="plan-amount">{bp(section.complBp)}</td>
-            <td className="plan-amount">{money(section.remainingMinor)}</td>
-            <td className={negative(section.excessMinor > 0 ? -1 : 0, 'plan-amount')}>
-              {money(section.excessMinor)}
-            </td>
-          </tr>
-        </tfoot>
+        {section.rows.length > 0 ? (
+          <tfoot>
+            <PerformanceRow name={budgetTexts.dashTotal} kind={section.kind} values={section} />
+          </tfoot>
+        ) : null}
       </table>
     </div>
   );
 }
 
-function ChartCard({
-  kind,
-  slices,
+export function BudgetDashboardSection({
+  onGoToClasses,
 }: {
-  kind: BudgetKind;
-  slices: readonly DashboardSlice[];
+  onGoToClasses: () => void;
 }): JSX.Element {
-  const title = budgetTexts.kindTitles[kind];
-  return (
-    <figure className="dashboard-chart">
-      <figcaption>{title}</figcaption>
-      <Suspense fallback={<div className="budget-donut" aria-hidden="true" />}>
-        <BudgetDonutChart slices={slices} />
-      </Suspense>
-      <ul className="dashboard-legend" aria-label={title}>
-        {slices.map((slice) => (
-          <li key={slice.id}>
-            <span
-              className="color-dot"
-              style={{ backgroundColor: sliceFill(slice.color) }}
-              aria-hidden="true"
-            />
-            <span className="dashboard-legend-name">{slice.label}</span>
-            <span className="dashboard-legend-value">
-              {money(slice.amountMinor)} · {formatShareBp(slice.shareBp)}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </figure>
-  );
-}
-
-export function BudgetDashboardSection(): JSX.Element {
   const today = useToday();
   const [year, setYear] = useState(() => Number(today.slice(0, 4)));
   const [month, setMonth] = useState(() => today.slice(5, 7));
@@ -155,7 +135,7 @@ export function BudgetDashboardSection(): JSX.Element {
     [year, month],
   );
 
-  const view = useMemo(
+  const currentView = useMemo(
     () =>
       categories && planEntries && transactions && settings
         ? buildBudgetDashboard({ categories, planEntries, transactions, period, settings, today })
@@ -163,51 +143,26 @@ export function BudgetDashboardSection(): JSX.Element {
     [categories, planEntries, transactions, settings, period, today],
   );
 
-  if (!categories || !view || !settings) {
+  // Podczas wczytywania planu innego roku zostaje poprzedni widok, żeby ekran nie migał.
+  const [view, setView] = useState(currentView);
+  if (currentView !== undefined && currentView !== view) {
+    setView(currentView);
+  }
+
+  if (!categories || !view) {
     return <p className="empty-hint">{budgetTexts.loading}</p>;
   }
   if (categories.length === 0) {
-    return <p className="empty-hint">{budgetTexts.dashNoCategories}</p>;
+    return (
+      <div className="budget-dashboard">
+        <p className="empty-hint">{budgetTexts.dashNoCategories}</p>
+        <BudgetCapitalCard onGoToClasses={onGoToClasses} />
+      </div>
+    );
   }
 
-  const [income, expense, savings] = view.sections as [
-    DashboardSection,
-    DashboardSection,
-    DashboardSection,
-  ];
-  const kpis: { label: string; value: string; note?: string; negative?: boolean }[] = [
-    {
-      label: budgetTexts.kindTitles.income,
-      value: money(income.trackedMinor),
-      note: `${budgetTexts.dashOfPlan} ${money(income.budgetMinor)}`,
-    },
-    {
-      label: budgetTexts.kindTitles.expense,
-      value: money(expense.trackedMinor),
-      note: `${budgetTexts.dashOfPlan} ${money(expense.budgetMinor)}`,
-    },
-    {
-      label: budgetTexts.kindTitles.savings,
-      value: money(savings.trackedMinor),
-      note: `${budgetTexts.dashOfPlan} ${money(savings.budgetMinor)}`,
-    },
-    {
-      label: budgetTexts.dashBalance,
-      value: money(view.totals.balanceMinor),
-      negative: view.totals.balanceMinor < 0,
-    },
-    {
-      label: budgetTexts.dashSavingsRate,
-      value: bp(view.savingsRateBp),
-      note:
-        settings.savingsRateMode === 'allocated'
-          ? budgetTexts.savingsRateAllocated
-          : budgetTexts.savingsRateNotSpent,
-      negative: view.savingsRateBp !== null && view.savingsRateBp < 0,
-    },
-    { label: budgetTexts.dashDays, value: daysText(view.days.elapsed, view.days.total) },
-  ];
-  const charts = view.charts.filter((chart) => chart.slices.length > 0);
+  const savingsRate =
+    view.savingsRateBp === null ? budgetTexts.dashNoValue : formatShareBp(view.savingsRateBp);
 
   return (
     <div className="budget-dashboard">
@@ -246,30 +201,34 @@ export function BudgetDashboardSection(): JSX.Element {
         </div>
       </div>
 
-      <dl className="transaction-summary dashboard-kpis" aria-label={budgetTexts.dashKpiLabel}>
-        {kpis.map((kpi) => (
-          <div key={kpi.label} className="transaction-summary-item dashboard-kpi">
-            <dt>{kpi.label}</dt>
-            <dd className={kpi.negative ? 'amount-negative' : undefined}>{kpi.value}</dd>
-            {kpi.note ? <dd className="dashboard-kpi-note">{kpi.note}</dd> : null}
+      <dl className="dashboard-card dashboard-summary" aria-label={budgetTexts.dashKpiLabel}>
+        <div className="dashboard-balance">
+          <dt>{budgetTexts.dashBalance}</dt>
+          <dd
+            className={`dashboard-balance-value${view.totals.balanceMinor < 0 ? ' amount-negative' : ''}`}
+          >
+            {money(view.totals.balanceMinor)}
+          </dd>
+          <dd className="dashboard-note">
+            {periodNoteText(savingsRate, view.days.elapsed, view.days.total)}
+          </dd>
+        </div>
+        {view.sections.map((section) => (
+          <div key={section.kind} className="dashboard-kind">
+            <dt>{budgetTexts.kindTitles[section.kind]}</dt>
+            <dd>{money(section.trackedMinor)}</dd>
+            <dd className="dashboard-note">
+              {budgetTexts.dashOfPlan} {money(section.budgetMinor)}
+            </dd>
           </div>
         ))}
       </dl>
 
+      <BudgetCapitalCard onGoToClasses={onGoToClasses} />
+
       {view.sections.map((section) => (
         <SectionTable key={section.kind} section={section} />
       ))}
-
-      {charts.length > 0 ? (
-        <section className="dashboard-charts" aria-labelledby="dash-charts-title">
-          <h3 id="dash-charts-title">{budgetTexts.dashChartsTitle}</h3>
-          <div className="dashboard-chart-grid">
-            {charts.map((chart) => (
-              <ChartCard key={chart.kind} kind={chart.kind} slices={chart.slices} />
-            ))}
-          </div>
-        </section>
-      ) : null}
     </div>
   );
 }
