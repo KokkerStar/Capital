@@ -1,11 +1,21 @@
+import type {
+  BudgetCategory,
+  BudgetKind,
+  BudgetPlanEntry,
+  BudgetSettings,
+  SavingsRateMode,
+  Transaction,
+} from '../budget/types';
+import { validateBudgetSettings } from '../budget/validation';
 import type { AssetClass, Holding, Valuation } from '../capital/types';
 import { isIsoDate, type IsoDate } from '../shared/dates';
 import { BASE_CURRENCY, isAmountMinor } from '../shared/money';
+import { isIsoMonth, type IsoMonth } from '../shared/months';
 import { err, ok, type Result } from '../shared/result';
 import type { AppSettings } from '../shared/settings';
 
 export const BACKUP_FORMAT = 'capital-backup';
-export const BACKUP_SCHEMA_VERSION = 1;
+export const BACKUP_SCHEMA_VERSION = 2;
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const MAX_NAME_LENGTH = 60;
@@ -16,6 +26,18 @@ export interface BackupData {
   assetClasses: AssetClass[];
   holdings: Holding[];
   valuations: Valuation[];
+  budgetCategories: BudgetCategory[];
+  budgetPlanEntries: BudgetPlanEntry[];
+  transactions: Transaction[];
+}
+
+export interface BackupCounts {
+  assetClasses: number;
+  holdings: number;
+  valuations: number;
+  budgetCategories: number;
+  budgetPlanEntries: number;
+  transactions: number;
 }
 
 export interface BackupFile {
@@ -33,7 +55,8 @@ export type BackupIssueCode =
   | 'invalidField'
   | 'duplicateId'
   | 'missingReference'
-  | 'unsupportedCurrency';
+  | 'unsupportedCurrency'
+  | 'duplicatePlanEntry';
 
 export interface BackupIssue {
   path: string;
@@ -64,13 +87,25 @@ function compareById(a: { id: string }, b: { id: string }): number {
   return 0;
 }
 
-function canonicalSettings(s: AppSettings): AppSettings {
+function canonicalBudgetSettings(b: BudgetSettings): BudgetSettings {
   return {
+    budgetStartYear: b.budgetStartYear,
+    lateIncomeShift: { enabled: b.lateIncomeShift.enabled, fromDay: b.lateIncomeShift.fromDay },
+    savingsRateMode: b.savingsRateMode,
+  };
+}
+
+function canonicalSettings(s: AppSettings): AppSettings {
+  const out: AppSettings = {
     id: s.id,
     baseCurrency: s.baseCurrency,
     locale: s.locale,
     schemaVersion: s.schemaVersion,
   };
+  if (s.budget !== undefined) {
+    out.budget = canonicalBudgetSettings(s.budget);
+  }
+  return out;
 }
 
 function canonicalAssetClass(c: AssetClass): AssetClass {
@@ -125,6 +160,64 @@ function canonicalValuation(v: Valuation): Valuation {
   return out;
 }
 
+function canonicalBudgetCategory(c: BudgetCategory): BudgetCategory {
+  const out: BudgetCategory = {
+    id: c.id,
+    kind: c.kind,
+    name: c.name,
+    order: c.order,
+    archived: c.archived,
+    createdAt: c.createdAt,
+    updatedAt: c.updatedAt,
+  };
+  if (c.linkedAssetClassId !== undefined) {
+    out.linkedAssetClassId = c.linkedAssetClassId;
+  }
+  if (c.linkedHoldingId !== undefined) {
+    out.linkedHoldingId = c.linkedHoldingId;
+  }
+  if (c.importBatchId !== undefined) {
+    out.importBatchId = c.importBatchId;
+  }
+  return out;
+}
+
+function canonicalPlanEntry(e: BudgetPlanEntry): BudgetPlanEntry {
+  const out: BudgetPlanEntry = {
+    id: e.id,
+    categoryId: e.categoryId,
+    month: e.month,
+    amountMinor: e.amountMinor,
+    currency: e.currency,
+    createdAt: e.createdAt,
+    updatedAt: e.updatedAt,
+  };
+  if (e.importBatchId !== undefined) {
+    out.importBatchId = e.importBatchId;
+  }
+  return out;
+}
+
+function canonicalTransaction(t: Transaction): Transaction {
+  const out: Transaction = {
+    id: t.id,
+    date: t.date,
+    kind: t.kind,
+    categoryId: t.categoryId,
+    amountMinor: t.amountMinor,
+    currency: t.currency,
+    createdAt: t.createdAt,
+    updatedAt: t.updatedAt,
+  };
+  if (t.details !== undefined) {
+    out.details = t.details;
+  }
+  if (t.importBatchId !== undefined) {
+    out.importBatchId = t.importBatchId;
+  }
+  return out;
+}
+
 export function serializeBackup(data: BackupData, exportedAt: string): string {
   const file: BackupFile = {
     format: BACKUP_FORMAT,
@@ -135,6 +228,9 @@ export function serializeBackup(data: BackupData, exportedAt: string): string {
       assetClasses: [...data.assetClasses].sort(compareById).map(canonicalAssetClass),
       holdings: [...data.holdings].sort(compareById).map(canonicalHolding),
       valuations: [...data.valuations].sort(compareById).map(canonicalValuation),
+      budgetCategories: [...data.budgetCategories].sort(compareById).map(canonicalBudgetCategory),
+      budgetPlanEntries: [...data.budgetPlanEntries].sort(compareById).map(canonicalPlanEntry),
+      transactions: [...data.transactions].sort(compareById).map(canonicalTransaction),
     },
   };
   return `${JSON.stringify(file, null, 2)}\n`;
@@ -144,24 +240,42 @@ export function backupFileName(today: IsoDate): string {
   return `capital-backup-${today}.json`;
 }
 
-export function countBackup(data: BackupData): {
-  assetClasses: number;
-  holdings: number;
-  valuations: number;
-} {
+export function countBackup(data: BackupData): BackupCounts {
   return {
     assetClasses: data.assetClasses.length,
     holdings: data.holdings.length,
     valuations: data.valuations.length,
+    budgetCategories: data.budgetCategories.length,
+    budgetPlanEntries: data.budgetPlanEntries.length,
+    transactions: data.transactions.length,
   };
 }
 
 /**
- * Punkt rozszerzenia dla migracji kopii starszych schematów w pamięci (np. v1 → v2 w T12).
- * Dla v1 jest tożsamością.
+ * Migracja kopii starszych schematów w pamięci (PLAN.md §6).
+ * v1 → v2: kopia v1 nie ma budżetu, więc dostaje puste tablice budżetu.
  */
 function migrateBackup(raw: UnknownRecord): UnknownRecord {
+  if (raw.schemaVersion === 1) {
+    return {
+      ...raw,
+      data: {
+        ...(raw.data as UnknownRecord),
+        budgetCategories: [],
+        budgetPlanEntries: [],
+        transactions: [],
+      },
+    };
+  }
   return raw;
+}
+
+function isBudgetKind(value: unknown): value is BudgetKind {
+  return value === 'income' || value === 'expense' || value === 'savings';
+}
+
+function isSavingsRateMode(value: unknown): value is SavingsRateMode {
+  return value === 'allocated' || value === 'notSpent';
 }
 
 function checkCurrency(value: unknown, path: string, issues: BackupIssue[]): string | undefined {
@@ -255,16 +369,92 @@ function validateSettingsRecord(raw: unknown, issues: BackupIssue[]): AppSetting
     valid = false;
   }
 
+  let budget: BudgetSettings | undefined;
+  if (raw.budget !== undefined) {
+    budget = validateBudgetSettingsRecord(raw.budget, issues);
+    if (budget === undefined) {
+      valid = false;
+    }
+  }
+
   if (!valid) {
     return undefined;
   }
 
-  return {
+  const settings: AppSettings = {
     id: 'app',
     baseCurrency: baseCurrency!,
     locale: raw.locale as string,
     schemaVersion: BACKUP_SCHEMA_VERSION,
   };
+  if (budget !== undefined) {
+    settings.budget = budget;
+  }
+  return settings;
+}
+
+const BUDGET_SETTINGS_FIELD_PATHS: Record<string, string> = {
+  budgetStartYear: 'data.settings.budget.budgetStartYear',
+  fromDay: 'data.settings.budget.lateIncomeShift.fromDay',
+  savingsRateMode: 'data.settings.budget.savingsRateMode',
+};
+
+function validateBudgetSettingsRecord(
+  raw: unknown,
+  issues: BackupIssue[],
+): BudgetSettings | undefined {
+  const basePath = 'data.settings.budget';
+  if (!isPlainObject(raw)) {
+    issues.push({ path: basePath, code: 'invalidField' });
+    return undefined;
+  }
+
+  let valid = true;
+  if (typeof raw.budgetStartYear !== 'number') {
+    issues.push({ path: `${basePath}.budgetStartYear`, code: 'invalidField' });
+    valid = false;
+  }
+  if (!isSavingsRateMode(raw.savingsRateMode)) {
+    issues.push({ path: `${basePath}.savingsRateMode`, code: 'invalidField' });
+    valid = false;
+  }
+  const shift = raw.lateIncomeShift;
+  if (!isPlainObject(shift)) {
+    issues.push({ path: `${basePath}.lateIncomeShift`, code: 'invalidField' });
+    valid = false;
+  } else {
+    if (typeof shift.enabled !== 'boolean') {
+      issues.push({ path: `${basePath}.lateIncomeShift.enabled`, code: 'invalidField' });
+      valid = false;
+    }
+    if (typeof shift.fromDay !== 'number') {
+      issues.push({ path: `${basePath}.lateIncomeShift.fromDay`, code: 'invalidField' });
+      valid = false;
+    }
+  }
+  if (!valid) {
+    return undefined;
+  }
+
+  const lateIncomeShift = shift as UnknownRecord;
+  const result = validateBudgetSettings({
+    budgetStartYear: raw.budgetStartYear as number,
+    lateIncomeShift: {
+      enabled: lateIncomeShift.enabled as boolean,
+      fromDay: lateIncomeShift.fromDay as number,
+    },
+    savingsRateMode: raw.savingsRateMode as SavingsRateMode,
+  });
+  if (!result.ok) {
+    for (const issue of result.error) {
+      issues.push({
+        path: BUDGET_SETTINGS_FIELD_PATHS[issue.field] ?? basePath,
+        code: 'invalidField',
+      });
+    }
+    return undefined;
+  }
+  return result.value;
 }
 
 function validateAssetClassRecord(
@@ -464,6 +654,264 @@ function validateValuationRecord(
   return record;
 }
 
+function checkName(raw: UnknownRecord, basePath: string, issues: BackupIssue[]): boolean {
+  if (
+    typeof raw.name !== 'string' ||
+    raw.name.trim().length === 0 ||
+    raw.name.trim().length > MAX_NAME_LENGTH
+  ) {
+    issues.push({ path: `${basePath}.name`, code: 'invalidField' });
+    return false;
+  }
+  return true;
+}
+
+function checkOptionalString(
+  raw: UnknownRecord,
+  field: string,
+  basePath: string,
+  issues: BackupIssue[],
+): boolean {
+  if (raw[field] !== undefined && typeof raw[field] !== 'string') {
+    issues.push({ path: `${basePath}.${field}`, code: 'invalidField' });
+    return false;
+  }
+  return true;
+}
+
+function validateBudgetCategoryRecord(
+  raw: unknown,
+  index: number,
+  seenIds: Set<string>,
+  issues: BackupIssue[],
+): BudgetCategory | undefined {
+  const basePath = `data.budgetCategories[${index}]`;
+  if (!isPlainObject(raw)) {
+    issues.push({ path: basePath, code: 'invalidField' });
+    return undefined;
+  }
+
+  const meta = checkRecordMeta(raw, basePath, seenIds, issues);
+  let valid = meta !== undefined;
+
+  if (!isBudgetKind(raw.kind)) {
+    issues.push({ path: `${basePath}.kind`, code: 'invalidField' });
+    valid = false;
+  }
+  if (!checkName(raw, basePath, issues)) {
+    valid = false;
+  }
+  if (!isNonNegativeInt(raw.order)) {
+    issues.push({ path: `${basePath}.order`, code: 'invalidField' });
+    valid = false;
+  }
+  if (typeof raw.archived !== 'boolean') {
+    issues.push({ path: `${basePath}.archived`, code: 'invalidField' });
+    valid = false;
+  }
+  if (!checkOptionalString(raw, 'linkedAssetClassId', basePath, issues)) {
+    valid = false;
+  }
+  if (!checkOptionalString(raw, 'linkedHoldingId', basePath, issues)) {
+    valid = false;
+  }
+
+  if (!valid || !meta) {
+    return undefined;
+  }
+
+  const record: BudgetCategory = {
+    id: meta.id,
+    kind: raw.kind as BudgetKind,
+    name: raw.name as string,
+    order: raw.order as number,
+    archived: raw.archived as boolean,
+    createdAt: meta.createdAt,
+    updatedAt: meta.updatedAt,
+  };
+  if (raw.linkedAssetClassId !== undefined) {
+    record.linkedAssetClassId = raw.linkedAssetClassId as string;
+  }
+  if (raw.linkedHoldingId !== undefined) {
+    record.linkedHoldingId = raw.linkedHoldingId as string;
+  }
+  if (meta.importBatchId !== undefined) {
+    record.importBatchId = meta.importBatchId;
+  }
+  return record;
+}
+
+function checkCategoryReference(
+  raw: UnknownRecord,
+  basePath: string,
+  categoryKinds: Map<string, BudgetKind> | null,
+  issues: BackupIssue[],
+): boolean {
+  if (!isNonEmptyString(raw.categoryId)) {
+    issues.push({ path: `${basePath}.categoryId`, code: 'invalidField' });
+    return false;
+  }
+  if (categoryKinds !== null && !categoryKinds.has(raw.categoryId)) {
+    issues.push({ path: `${basePath}.categoryId`, code: 'missingReference' });
+    return false;
+  }
+  return true;
+}
+
+function validatePlanEntryRecord(
+  raw: unknown,
+  index: number,
+  seenIds: Set<string>,
+  seenPairs: Set<string>,
+  categoryKinds: Map<string, BudgetKind> | null,
+  issues: BackupIssue[],
+): BudgetPlanEntry | undefined {
+  const basePath = `data.budgetPlanEntries[${index}]`;
+  if (!isPlainObject(raw)) {
+    issues.push({ path: basePath, code: 'invalidField' });
+    return undefined;
+  }
+
+  const meta = checkRecordMeta(raw, basePath, seenIds, issues);
+  let valid = meta !== undefined;
+
+  const hasCategory = checkCategoryReference(raw, basePath, categoryKinds, issues);
+  if (!hasCategory) {
+    valid = false;
+  }
+
+  const validMonth = typeof raw.month === 'string' && isIsoMonth(raw.month);
+  if (!validMonth) {
+    issues.push({ path: `${basePath}.month`, code: 'invalidField' });
+    valid = false;
+  }
+
+  if (
+    typeof raw.amountMinor !== 'number' ||
+    !isAmountMinor(raw.amountMinor) ||
+    raw.amountMinor < 0
+  ) {
+    issues.push({ path: `${basePath}.amountMinor`, code: 'invalidField' });
+    valid = false;
+  }
+
+  const currency = checkCurrency(raw.currency, `${basePath}.currency`, issues);
+  if (currency === undefined) {
+    valid = false;
+  }
+
+  if (hasCategory && validMonth) {
+    const pair = `${raw.categoryId as string}|${raw.month as string}`;
+    if (seenPairs.has(pair)) {
+      issues.push({ path: basePath, code: 'duplicatePlanEntry' });
+      valid = false;
+    } else {
+      seenPairs.add(pair);
+    }
+  }
+
+  if (!valid || !meta) {
+    return undefined;
+  }
+
+  const record: BudgetPlanEntry = {
+    id: meta.id,
+    categoryId: raw.categoryId as string,
+    month: raw.month as IsoMonth,
+    amountMinor: raw.amountMinor as number,
+    currency: currency!,
+    createdAt: meta.createdAt,
+    updatedAt: meta.updatedAt,
+  };
+  if (meta.importBatchId !== undefined) {
+    record.importBatchId = meta.importBatchId;
+  }
+  return record;
+}
+
+function validateTransactionRecord(
+  raw: unknown,
+  index: number,
+  seenIds: Set<string>,
+  categoryKinds: Map<string, BudgetKind> | null,
+  issues: BackupIssue[],
+): Transaction | undefined {
+  const basePath = `data.transactions[${index}]`;
+  if (!isPlainObject(raw)) {
+    issues.push({ path: basePath, code: 'invalidField' });
+    return undefined;
+  }
+
+  const meta = checkRecordMeta(raw, basePath, seenIds, issues);
+  let valid = meta !== undefined;
+
+  if (typeof raw.date !== 'string' || !isIsoDate(raw.date)) {
+    issues.push({ path: `${basePath}.date`, code: 'invalidField' });
+    valid = false;
+  }
+
+  const hasCategory = checkCategoryReference(raw, basePath, categoryKinds, issues);
+  if (!hasCategory) {
+    valid = false;
+  }
+
+  if (!isBudgetKind(raw.kind)) {
+    issues.push({ path: `${basePath}.kind`, code: 'invalidField' });
+    valid = false;
+  } else if (
+    hasCategory &&
+    categoryKinds !== null &&
+    categoryKinds.get(raw.categoryId as string) !== raw.kind
+  ) {
+    issues.push({ path: `${basePath}.kind`, code: 'invalidField' });
+    valid = false;
+  }
+
+  if (
+    typeof raw.amountMinor !== 'number' ||
+    !isAmountMinor(raw.amountMinor) ||
+    raw.amountMinor <= 0
+  ) {
+    issues.push({ path: `${basePath}.amountMinor`, code: 'invalidField' });
+    valid = false;
+  }
+
+  const currency = checkCurrency(raw.currency, `${basePath}.currency`, issues);
+  if (currency === undefined) {
+    valid = false;
+  }
+
+  if (
+    raw.details !== undefined &&
+    (typeof raw.details !== 'string' || raw.details.length > MAX_NOTE_LENGTH)
+  ) {
+    issues.push({ path: `${basePath}.details`, code: 'invalidField' });
+    valid = false;
+  }
+
+  if (!valid || !meta) {
+    return undefined;
+  }
+
+  const record: Transaction = {
+    id: meta.id,
+    date: raw.date as IsoDate,
+    kind: raw.kind as BudgetKind,
+    categoryId: raw.categoryId as string,
+    amountMinor: raw.amountMinor as number,
+    currency: currency!,
+    createdAt: meta.createdAt,
+    updatedAt: meta.updatedAt,
+  };
+  if (raw.details !== undefined) {
+    record.details = raw.details as string;
+  }
+  if (meta.importBatchId !== undefined) {
+    record.importBatchId = meta.importBatchId;
+  }
+  return record;
+}
+
 export function parseBackup(text: string): Result<BackupFile, BackupIssue[]> {
   let parsed: unknown;
   try {
@@ -548,6 +996,67 @@ export function parseBackup(text: string): Result<BackupFile, BackupIssue[]> {
     }
   }
 
+  const budgetCategories: BudgetCategory[] = [];
+  let categoryKinds: Map<string, BudgetKind> | null = null;
+  if (!Array.isArray(rawData.budgetCategories)) {
+    issues.push({ path: 'data.budgetCategories', code: 'invalidField' });
+  } else {
+    const categoryIds = new Set<string>();
+    categoryKinds = new Map<string, BudgetKind>();
+    for (let i = 0; i < rawData.budgetCategories.length; i += 1) {
+      const record = validateBudgetCategoryRecord(
+        rawData.budgetCategories[i],
+        i,
+        categoryIds,
+        issues,
+      );
+      if (record) {
+        budgetCategories.push(record);
+        categoryKinds.set(record.id, record.kind);
+      }
+    }
+  }
+
+  const budgetPlanEntries: BudgetPlanEntry[] = [];
+  if (!Array.isArray(rawData.budgetPlanEntries)) {
+    issues.push({ path: 'data.budgetPlanEntries', code: 'invalidField' });
+  } else {
+    const entryIds = new Set<string>();
+    const pairs = new Set<string>();
+    for (let i = 0; i < rawData.budgetPlanEntries.length; i += 1) {
+      const record = validatePlanEntryRecord(
+        rawData.budgetPlanEntries[i],
+        i,
+        entryIds,
+        pairs,
+        categoryKinds,
+        issues,
+      );
+      if (record) {
+        budgetPlanEntries.push(record);
+      }
+    }
+  }
+
+  const transactions: Transaction[] = [];
+  if (!Array.isArray(rawData.transactions)) {
+    issues.push({ path: 'data.transactions', code: 'invalidField' });
+  } else {
+    const transactionIds = new Set<string>();
+    for (let i = 0; i < rawData.transactions.length; i += 1) {
+      const record = validateTransactionRecord(
+        rawData.transactions[i],
+        i,
+        transactionIds,
+        categoryKinds,
+        issues,
+      );
+      if (record) {
+        transactions.push(record);
+      }
+    }
+  }
+
   if (issues.length > 0 || !settings) {
     return err(issues);
   }
@@ -561,6 +1070,9 @@ export function parseBackup(text: string): Result<BackupFile, BackupIssue[]> {
       assetClasses,
       holdings,
       valuations,
+      budgetCategories,
+      budgetPlanEntries,
+      transactions,
     },
   });
 }

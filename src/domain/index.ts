@@ -53,6 +53,7 @@ export {
   countBackup,
   parseBackup,
   serializeBackup,
+  type BackupCounts,
   type BackupData,
   type BackupFile,
   type BackupIssue,

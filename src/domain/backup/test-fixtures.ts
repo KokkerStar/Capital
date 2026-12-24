@@ -1,12 +1,106 @@
 import { BASE_CURRENCY, DEFAULT_LOCALE, type BackupData } from '../index';
 
+/** Dane v2 z budżetem i `settings.budget`. */
 export function makeSyntheticBackupData(): BackupData {
+  return {
+    ...makeSyntheticCapitalData(),
+    settings: {
+      id: 'app',
+      baseCurrency: BASE_CURRENCY,
+      locale: DEFAULT_LOCALE,
+      schemaVersion: 2,
+      budget: {
+        budgetStartYear: 2026,
+        lateIncomeShift: { enabled: true, fromDay: 25 },
+        savingsRateMode: 'allocated',
+      },
+    },
+    budgetCategories: [
+      {
+        id: 'bcat-1',
+        kind: 'income',
+        name: 'Wpływ A',
+        order: 0,
+        archived: false,
+        createdAt: '2026-01-01T09:00:00.000Z',
+        updatedAt: '2026-01-01T09:00:00.000Z',
+      },
+      {
+        id: 'bcat-2',
+        kind: 'expense',
+        name: 'Wydatek B',
+        order: 0,
+        archived: true,
+        linkedAssetClassId: 'class-a',
+        createdAt: '2026-01-01T09:01:00.000Z',
+        updatedAt: '2026-03-01T09:00:00.000Z',
+      },
+    ],
+    budgetPlanEntries: [
+      {
+        id: 'plan-1',
+        categoryId: 'bcat-1',
+        month: '2026-01',
+        amountMinor: 500_000,
+        currency: BASE_CURRENCY,
+        createdAt: '2026-01-01T09:02:00.000Z',
+        updatedAt: '2026-01-01T09:02:00.000Z',
+      },
+      {
+        id: 'plan-2',
+        categoryId: 'bcat-2',
+        month: '2026-01',
+        amountMinor: 0,
+        currency: BASE_CURRENCY,
+        createdAt: '2026-01-01T09:03:00.000Z',
+        updatedAt: '2026-01-01T09:03:00.000Z',
+      },
+    ],
+    transactions: [
+      {
+        id: 'tx-1',
+        date: '2026-01-10',
+        kind: 'income',
+        categoryId: 'bcat-1',
+        amountMinor: 480_000,
+        currency: BASE_CURRENCY,
+        createdAt: '2026-01-10T08:00:00.000Z',
+        updatedAt: '2026-01-10T08:00:00.000Z',
+      },
+      {
+        id: 'tx-2',
+        date: '2026-01-12',
+        kind: 'expense',
+        categoryId: 'bcat-2',
+        amountMinor: 12_345,
+        currency: BASE_CURRENCY,
+        details: 'Opis testowy',
+        createdAt: '2026-01-12T08:00:00.000Z',
+        updatedAt: '2026-01-12T08:00:00.000Z',
+      },
+      {
+        id: 'tx-3',
+        date: '2026-01-31',
+        kind: 'income',
+        categoryId: 'bcat-1',
+        amountMinor: 1_000,
+        currency: BASE_CURRENCY,
+        importBatchId: 'batch-2026-01',
+        createdAt: '2026-01-31T08:00:00.000Z',
+        updatedAt: '2026-01-31T08:00:00.000Z',
+      },
+    ],
+  };
+}
+
+/** Dane v2 bez budżetu (puste tablice budżetu, bez `settings.budget`). */
+export function makeSyntheticCapitalData(): BackupData {
   return {
     settings: {
       id: 'app',
       baseCurrency: BASE_CURRENCY,
       locale: DEFAULT_LOCALE,
-      schemaVersion: 1,
+      schemaVersion: 2,
     },
     assetClasses: [
       {
@@ -100,5 +194,24 @@ export function makeSyntheticBackupData(): BackupData {
         updatedAt: '2026-01-20T12:00:00.000Z',
       },
     ],
+    budgetCategories: [],
+    budgetPlanEntries: [],
+    transactions: [],
+  };
+}
+
+/** Surowy plik kopii v1 (sprzed T12): bez pól budżetu, `schemaVersion: 1`. */
+export function makeSyntheticBackupFileV1(exportedAt: string): Record<string, unknown> {
+  const capital = makeSyntheticCapitalData();
+  return {
+    format: 'capital-backup',
+    schemaVersion: 1,
+    exportedAt,
+    data: {
+      settings: { ...capital.settings, schemaVersion: 1 },
+      assetClasses: capital.assetClasses,
+      holdings: capital.holdings,
+      valuations: capital.valuations,
+    },
   };
 }
