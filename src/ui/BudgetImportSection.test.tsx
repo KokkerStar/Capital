@@ -4,7 +4,16 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { err, ok, type RawWorkbook } from '../domain';
 import { App } from './App';
-import { budgetTexts, importIssueText, importTexts, texts } from './texts';
+import {
+  budgetTexts,
+  importIssueText,
+  importTexts,
+  planImportButton,
+  planImportIssueText,
+  planImportReplaceText,
+  planImportTexts,
+  texts,
+} from './texts';
 
 const parseMock = vi.hoisted(() => ({ fn: vi.fn() }));
 
@@ -188,5 +197,75 @@ describe('BudgetImportSection (via App)', () => {
 
     await user.click(screen.getByRole('button', { name: budgetTexts.tabTransactions }));
     expect(screen.queryByText('Pozycja A')).not.toBeInTheDocument();
+  });
+
+  describe('plan (T27)', () => {
+    const YEAR = new Date().getFullYear();
+    const PLAN_WORKBOOK: RawWorkbook = {
+      source: 'xlsx',
+      fileName: 'plan.xlsx',
+      sheets: [
+        WORKBOOK.sheets[1]!,
+        {
+          name: 'Budget Planning',
+          rows: [
+            ['Income', `${YEAR}-01-01`, `${YEAR}-02-01`, `${YEAR}-03-01`, YEAR],
+            ['Wpływ A', 1000, 1000, null, 2000],
+            ['Total', 1000, 1000, 0, 2000],
+            ['Expenses', `${YEAR}-01-01`, `${YEAR}-02-01`, `${YEAR}-03-01`, YEAR],
+            ['Wydatek A', 250.5, -1, null, 249.5],
+            ['Wydatek B', null, null, null, 0],
+          ],
+        },
+      ],
+    };
+
+    async function openPlanPreview(): Promise<{ user: User; card: HTMLElement }> {
+      parseMock.fn.mockResolvedValue(ok(PLAN_WORKBOOK));
+      const { user } = await openImport();
+      await upload(user);
+      await user.click(await screen.findByRole('button', { name: planImportTexts.targetPlan }));
+      return { user, card: await screen.findByRole('region', { name: planImportTexts.title }) };
+    }
+
+    it('previews the plan sheet without transaction columns and imports it', async () => {
+      const { user, card } = await openPlanPreview();
+      expect(screen.getByLabelText(importTexts.sheetLabel)).toHaveDisplayValue('Budget Planning');
+      expect(screen.queryByLabelText(importTexts.headerRowLabel)).toBeNull();
+      expect(within(card).getAllByRole('rowheader')).toHaveLength(3);
+      expect(
+        within(card).getByText(
+          planImportIssueText({ row: 5, code: 'negative', month: `${YEAR}-02` }),
+        ),
+      ).toBeInTheDocument();
+
+      await user.click(within(card).getByLabelText(planImportTexts.skipEmpty));
+      expect(within(card).getAllByRole('rowheader')).toHaveLength(2);
+      await user.click(within(card).getByRole('button', { name: planImportButton(3, YEAR) }));
+
+      expect(await screen.findByText(/Zapisano plan .* 3 kwoty, nowe kategorie: 2/)).toBeVisible();
+      expect(downloads).toHaveLength(1);
+
+      await user.click(screen.getByRole('button', { name: budgetTexts.tabPlan }));
+      await user.click(await screen.findByRole('button', { name: budgetTexts.planRangeYear }));
+      const row = (await screen.findByRole('rowheader', { name: 'Wydatek A' })).closest('tr')!;
+      expect(row.textContent!.replace(/\s/g, ' ')).toContain('250,50 zł');
+    });
+
+    it('warns about amounts that the second import would replace', async () => {
+      const { user, card } = await openPlanPreview();
+      await user.click(within(card).getByRole('button', { name: planImportButton(3, YEAR) }));
+      await screen.findByText(/Zapisano plan/);
+
+      const changed = structuredClone(PLAN_WORKBOOK);
+      changed.sheets[1]!.rows[1]![1] = 1500;
+      parseMock.fn.mockResolvedValue(ok(changed));
+      await upload(user);
+      await user.click(await screen.findByRole('button', { name: planImportTexts.targetPlan }));
+      expect(await screen.findByText(planImportReplaceText(1))).toBeInTheDocument();
+      expect(
+        screen.getAllByText(`· ${planImportTexts.statusExisting}`, { exact: false }),
+      ).toHaveLength(3);
+    });
   });
 });

@@ -3,10 +3,16 @@ import {
   guessColumnMapping,
   normalizeCategoryName,
   parseImportKind,
+  parsePlanSheet,
+  suggestCategoryResolutions,
   type BudgetCategory,
+  type BudgetPlanEntry,
   type ColumnMapping,
   type CategoryResolution,
   type ImportCategoryKey,
+  type PlanImportCategory,
+  type PlanImportIssue,
+  type PlanSheet,
   type RawCell,
   type RawSheet,
   type RawWorkbook,
@@ -81,6 +87,65 @@ export function resolutionValue(resolution: CategoryResolution): string {
 export function defaultSheetIndex(workbook: RawWorkbook): number {
   const index = workbook.sheets.findIndex((sheet) => guessColumnMapping(sheet) !== null);
   return index === -1 ? 0 : index;
+}
+
+/** Pierwszy arkusz z planem rocznym (T27) albo -1. */
+export function planSheetIndex(workbook: RawWorkbook, year: number): number {
+  return workbook.sheets.findIndex((sheet) => parsePlanSheet(sheet, year) !== null);
+}
+
+export interface PlanImportPreview {
+  /** Kategorie do zapisu, z kwotami tylko z wybranego roku. */
+  rows: { category: PlanImportCategory; totalMinor: number; isNew: boolean }[];
+  entryCount: number;
+  /** Kwoty w aplikacji, które dostaną inną wartość. */
+  replaced: number;
+  issues: PlanImportIssue[];
+  hasChanges: boolean;
+}
+
+export function buildPlanImportPreview(
+  plan: PlanSheet,
+  year: number,
+  categories: readonly BudgetCategory[],
+  entries: readonly BudgetPlanEntry[],
+  skipEmpty: boolean,
+): PlanImportPreview {
+  const inYear = (month: string): boolean => Number(month.slice(0, 4)) === year;
+  const resolutions = suggestCategoryResolutions(plan.categories, categories);
+  const current = new Map(
+    entries.map((entry) => [`${entry.categoryId} ${entry.month}`, entry.amountMinor]),
+  );
+  let entryCount = 0;
+  let replaced = 0;
+
+  const rows = plan.categories.flatMap((source) => {
+    const amounts = new Map([...source.amounts].filter(([month]) => inYear(month)));
+    if (skipEmpty && amounts.size === 0) {
+      return [];
+    }
+    const resolution = resolutions.get(categoryKeyId(source));
+    let totalMinor = 0;
+    for (const [month, amount] of amounts) {
+      totalMinor += amount;
+      if (resolution?.action === 'existing') {
+        const previous = current.get(`${resolution.categoryId} ${month}`);
+        replaced += previous !== undefined && previous !== amount ? 1 : 0;
+      }
+    }
+    entryCount += amounts.size;
+    return [
+      { category: { ...source, amounts }, totalMinor, isNew: resolution?.action !== 'existing' },
+    ];
+  });
+
+  return {
+    rows,
+    entryCount,
+    replaced,
+    issues: plan.issues.filter((issue) => issue.month === undefined || inYear(issue.month)),
+    hasChanges: entryCount > 0 || rows.some((row) => row.isNew),
+  };
 }
 
 /** Indeksy (od 0) wierszy, które mogą być nagłówkiem: pierwsze 20. */

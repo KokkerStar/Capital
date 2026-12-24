@@ -175,6 +175,7 @@ Każde zadanie: osobna specyfikacja `docs/tasks/TNN-slug.md`, osobny PR, zielone
 | T24 | Ergonomia mobilna: nawigacja i zakładki w jednym wierszu, tabele z przyklejoną kolumną, ikonki akcji | pomiary ze specyfikacji przy 360 i 320 px; 0 px poziomego scrolla strony |
 | T25 | Usuwanie kategorii, pozycji i klas bez historii, z potwierdzeniem w miejscu | element z historią nie da się usunąć; baza spójna po usunięciu |
 | T26 | Plan: widok miesiąca i całego roku, Podgląd / Edycja; komplet zakładek Budżetu widoczny na 360 px | start na bieżącym miesiącu; 0 uciętych kwot i zakładek przy 360 px |
+| T27 | Import planu rocznego z arkusza Excela | plik w układzie „Budget Planning” → kategorie i kwoty w Planie; zapis atomowy |
 
 ## 8. Decyzje
 
@@ -214,3 +215,4 @@ Format: `D<n> · data · decyzja · uzasadnienie · status`. Status `zatwierdzon
 | D27 | Ergonomia mobilna (T24), do 600 px: nawigacja główna w jednym wierszu ze skrótami etykiet, przyklejona bez wiersza z logo; zakładki Budżetu w jednym przewijanym wierszu (zastępuje kryterium T22); plan jako jedna tabela z grupami zamiast czterech (zmienia układ z D18, zapis komórek bez zmian); podsumowania jako karta z wierszami; akcje w listach jako własne ikonki SVG z `aria-label` i `title`, na każdej szerokości | zatwierdzona (2026-12-24) |
 | D28 | Usuwanie (T25): kategorię, pozycję i klasę można usunąć na stałe tylko bez historii (transakcji, wycen, pozycji w klasie, powiązań); wpisy planu kategorii usuwane razem z nią; element z historią można tylko zarchiwizować. Zawsze potwierdzenie w miejscu, bez „Cofnij”. Uzupełnia D0b i D16; schemat bez zmian | zatwierdzona (2026-12-24) |
 | D29 | Plan (T26): domyślnie jeden, bieżący miesiąc w podglądzie, obok przełączniki „Miesiąc / Cały rok” i „Podgląd / Edycja”; widok roku i zapis komórek z D18 zostają. Do 600 px: zakładka „Ustawienia” jako ikonka z pełną nazwą dostępną, dzięki czemu wszystkie zakładki mieszczą się bez przewijania (zmienia D27); tabele przewijane zatrzymują się na krawędzi kolumny | zlecona wprost przez Człowieka (2026-12-24) |
+| D30 | Import planu (T27): układ rozpoznawany automatycznie (wiersz z rodzajem i miesiącami, pod nim kategorie, na końcu suma), po jednym roku naraz. Brakujące kategorie są tworzone, kwoty > 0 z pliku nadpisują plan, puste komórki i zera niczego nie zmieniają. Przed zapisem pobierana jest kopia JSON; bez „Cofnij import”, bo nadpisanych kwot nie dałoby się przywrócić bez zmiany schematu i formatu kopii (inaczej niż D23) | import zlecony przez Człowieka (2026-12-24), szczegóły do potwierdzenia w PR |

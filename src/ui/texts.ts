@@ -8,6 +8,8 @@ import {
   type ImportField,
   type ImportIssueCode,
   type ImportParseError,
+  type PlanImportIssue,
+  type PlanImportIssueCode,
   type ValidationCode,
 } from '../domain';
 
@@ -517,9 +519,9 @@ const ROW_FORMS = { one: 'wiersz', few: 'wiersze', many: 'wierszy' } as const;
 
 export const importTexts = {
   tab: 'Import',
-  title: 'Import transakcji z Excela lub CSV',
+  title: 'Import z Excela lub CSV',
   intro:
-    'Plik zostaje w tej przeglądarce. Przed zapisem aplikacja pobierze kopię zapasową, a każdy import da się cofnąć.',
+    'Wczytasz listę transakcji albo plan roczny. Plik zostaje w tej przeglądarce, a przed zapisem aplikacja pobierze kopię zapasową.',
   fileLabel: 'Plik .xlsx lub .csv',
   reading: 'Odczytywanie pliku…',
   sheetLabel: 'Arkusz',
@@ -581,6 +583,56 @@ export const importTexts = {
     tooLong: 'za długi tekst',
   } as Record<ImportIssueCode, string>,
 };
+
+export const planImportTexts = {
+  targetLabel: 'Co importujesz',
+  targetTransactions: 'Transakcje',
+  targetPlan: 'Plan roczny',
+  title: 'Plan z pliku',
+  yearLabel: 'Rok planu',
+  yearAssumed: 'W nagłówkach nie ma roku, więc wybierz go tutaj.',
+  tableLabel: 'Podgląd planu',
+  categoryHeader: 'Kategoria',
+  totalHeader: 'Suma roku',
+  statusNew: 'nowa kategoria',
+  statusExisting: 'już w aplikacji',
+  skipEmpty: 'Pomiń kategorie bez kwot w tym roku',
+  issuesNote: 'Te pozycje zostaną pominięte:',
+  nothing: 'W tym roku nie ma nic do zaimportowania.',
+  keepNote: 'Puste komórki w pliku nie zmieniają planu w aplikacji.',
+  undoNote:
+    'Tego importu nie cofa przycisk. Poprzedni stan przywrócisz z pobranej kopii zapasowej.',
+  issueCodes: {
+    missingName: 'kwoty bez nazwy kategorii',
+    tooLong: 'za długa nazwa kategorii',
+    invalidAmount: 'nieprawidłowa kwota',
+    negative: 'kwota ujemna',
+  } as Record<PlanImportIssueCode, string>,
+};
+
+const AMOUNT_FORMS = { one: 'kwotę', few: 'kwoty', many: 'kwot' } as const;
+
+export function planImportIssueText(issue: PlanImportIssue): string {
+  const month = issue.month ? `, ${monthLabel(issue.month)}` : '';
+  return `Wiersz ${issue.row}${month}: ${planImportTexts.issueCodes[issue.code]}`;
+}
+
+export function planImportButton(entries: number, year: number): string {
+  return `Importuj ${pluralPl(entries, AMOUNT_FORMS)} do planu ${year}`;
+}
+
+export function planImportReplaceText(count: number): string {
+  return `Zastąpi ${pluralPl(count, AMOUNT_FORMS)} wpisane już w aplikacji.`;
+}
+
+export function planImportSuccessText(
+  year: number,
+  entries: number,
+  categories: number,
+  backup: string,
+): string {
+  return `Zapisano plan ${year}: ${pluralPl(entries, AMOUNT_FORMS)}, nowe kategorie: ${categories}. Zobaczysz go w zakładce Plan. Kopia zapasowa: ${backup}.`;
+}
 
 export function importIssueText(row: number, field: ImportField, code: ImportIssueCode): string {
   return `Wiersz ${row}: ${importTexts.issueFieldLabels[field]}: ${importTexts.issueCodes[code]}`;

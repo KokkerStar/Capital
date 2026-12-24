@@ -144,3 +144,10 @@ export {
   suggestCategoryResolutions,
 } from './import/categories';
 export { buildTransactionImport, type TransactionImportInput } from './import/transactions';
+export {
+  parsePlanSheet,
+  type PlanImportCategory,
+  type PlanImportIssue,
+  type PlanImportIssueCode,
+  type PlanSheet,
+} from './import/plan';

@@ -2334,6 +2334,33 @@ h3 {
   display: none;
 }
 
+/* Import planu (T27) */
+.import-card .segmented {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.plan-import-table {
+  min-width: 0;
+}
+
+.plan-import-table .plan-amount,
+.plan-import-table th:nth-child(2) {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.plan-import-table tbody th {
+  overflow-wrap: anywhere;
+}
+
+.plan-import-kind {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
 /* Usuwanie z potwierdzeniem w miejscu (T25, D28) */
 .delete-panel {
   flex: 1 1 100%;

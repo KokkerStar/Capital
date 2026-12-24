@@ -1187,6 +1187,45 @@ describe('capitalService', () => {
     });
   });
 
+  describe('plan import (T27)', () => {
+    const amounts = (values: Record<string, number>) => new Map(Object.entries(values));
+
+    it('creates missing categories, reuses active ones and writes only the chosen year', async () => {
+      const existing = await service.createBudgetCategory({ kind: 'expense', name: 'Wydatek A' });
+      if (!existing.ok) throw new Error('setup');
+      await service.setPlanAmount(existing.value.id, '2026-02', 700);
+
+      const result = await service.commitPlanImport({
+        year: 2026,
+        categories: [
+          { kind: 'expense', name: 'wydatek a', amounts: amounts({ '2026-01': 100 }) },
+          { kind: 'income', name: 'Wpływ B', amounts: amounts({ '2026-01': 5, '2027-01': 9 }) },
+          { kind: 'income', name: 'Wpływ C', amounts: amounts({}) },
+        ],
+      });
+
+      expect(result).toEqual({ ok: true, value: { entries: 2, categories: 2 } });
+      expect((await service.listBudgetCategories()).map((c) => [c.kind, c.name, c.order])).toEqual([
+        ['income', 'Wpływ B', 0],
+        ['income', 'Wpływ C', 1],
+        ['expense', 'Wydatek A', 0],
+      ]);
+      expect((await service.listPlanEntries({ year: 2026 })).map((e) => e.amountMinor)).toEqual(
+        expect.arrayContaining([100, 5, 700]),
+      );
+      expect(await service.listPlanEntries({ year: 2027 })).toEqual([]);
+      const { json } = await service.exportBackup();
+      expect((await service.previewImport(json)).ok).toBe(true);
+    });
+
+    it('rejects an import without changes', async () => {
+      expect(await service.commitPlanImport({ year: 2026, categories: [] })).toEqual({
+        ok: false,
+        error: 'nothingToImport',
+      });
+    });
+  });
+
   describe('deletions (T25)', () => {
     it('allows reusing the name of a deleted category and keeps moving the rest', async () => {
       const ids: string[] = [];
