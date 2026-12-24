@@ -46,6 +46,7 @@ export {
   type PortfolioSnapshot,
   type UnvaluedHolding,
 } from './capital/portfolio';
+export { buildCapitalHistory, type CapitalHistoryPoint } from './capital/history';
 export {
   BACKUP_FORMAT,
   BACKUP_SCHEMA_VERSION,

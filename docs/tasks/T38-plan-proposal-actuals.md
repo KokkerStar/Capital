@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zlecone przez Człowieka 2026-12-24. Wdrożenie w tym samym PR; zasada dla niepełnego roku (D40) do potwierdzenia przy merge'u.
+`done` · PR #65 zmergowany 2026-12-24 (`9bdc537`).
 
 ## Cel
 

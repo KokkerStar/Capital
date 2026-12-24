@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  buildCapitalHistory,
   buildPortfolioSnapshot,
   type AssetClass,
   type BudgetCategory,
@@ -16,6 +17,7 @@ import {
   type Holding,
   type ImportBatch,
   type IsoDate,
+  type CapitalHistoryPoint,
   type PortfolioSnapshot,
   type Transaction,
   type Valuation,
@@ -39,7 +41,9 @@ export type AppStatus =
   | { state: 'error'; reason: 'storageUnavailable' | 'outdated' | 'unknown' };
 
 export type SnapshotState =
-  { state: 'loading' } | { state: 'ready'; snapshot: PortfolioSnapshot } | { state: 'error' };
+  | { state: 'loading' }
+  | { state: 'ready'; snapshot: PortfolioSnapshot; history: CapitalHistoryPoint[] }
+  | { state: 'error' };
 
 interface CapitalContextValue {
   status: AppStatus;
@@ -512,13 +516,15 @@ export function usePortfolioSnapshot(): SnapshotState {
     ])
       .then(([assetClasses, holdings, valuations, settings]) => {
         if (!cancelled) {
-          const snapshot = buildPortfolioSnapshot({
-            assetClasses,
-            holdings,
-            valuations,
-            currency: settings.baseCurrency,
+          const input = { assetClasses, holdings, valuations, currency: settings.baseCurrency };
+          setState({
+            service,
+            result: {
+              state: 'ready',
+              snapshot: buildPortfolioSnapshot(input),
+              history: buildCapitalHistory(input),
+            },
           });
-          setState({ service, result: { state: 'ready', snapshot } });
         }
       })
       .catch(() => {

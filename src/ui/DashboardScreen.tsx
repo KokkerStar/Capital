@@ -1,6 +1,7 @@
 import { lazy, Suspense, useId, useMemo, useState, type JSX } from 'react';
 import { formatIsoDate, formatMoney, formatShareBp } from '../domain';
 import { usePortfolioSnapshot } from '../app';
+import { CapitalHistoryCard } from './CapitalHistoryCard';
 import { DashboardBudgetCharts } from './DashboardBudgetCharts';
 import { toAllocationRows, type AllocationMode } from './dashboardData';
 import { lastValuationText, texts, unvaluedHoldingsText } from './texts';
@@ -186,6 +187,8 @@ export function DashboardScreen({ onGoToClasses }: { onGoToClasses: () => void }
           </button>
         </div>
       )}
+
+      <CapitalHistoryCard points={snapshotState.history} currency={readySnapshot.currency} />
 
       {hasOutsideChart ? (
         <section className="outside-chart-card" aria-labelledby="outside-chart-title">

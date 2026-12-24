@@ -68,6 +68,8 @@ export const texts = {
   columnAmount: 'Kwota',
   columnShare: 'Udział',
   shareDash: '—',
+  capitalHistoryTitle: 'Kapitał w czasie',
+  capitalHistoryHint: 'Wykres pojawi się, gdy dodasz wyceny z co najmniej dwóch różnych dni.',
   outsideChartTitle: 'Poza wykresem',
   negativeValuesNote: 'Wartości ujemne pomniejszają kapitał netto, ale nie są na wykresie.',
   emptyDashboardHint: 'Dodaj pozycje i ich wyceny, żeby zobaczyć alokację.',

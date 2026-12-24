@@ -3116,6 +3116,29 @@ h3 {
   }
 }
 
+/* Kapitał w czasie na głównym Pulpicie (T37, D39) */
+.capital-history h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.capital-history-hint {
+  margin: 0.375rem 0 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.capital-history-chart {
+  height: 200px;
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+}
+
+.history-tooltip-date {
+  color: var(--text-muted);
+}
+
 /* Wykresy budżetu na pulpicie (T34, D36) */
 .dashboard-screen > .budget-dashboard:empty {
   display: none;
