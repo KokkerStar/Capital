@@ -365,7 +365,6 @@ export const budgetTexts = {
   linkError: 'Wybierz aktywną klasę lub pozycję.',
   contributions: 'Wpłaty z budżetu:',
   tabDashboard: 'Pulpit',
-  dashOther: 'Pozostałe',
   dashPeriodLabel: 'Okres',
   dashWholeYear: 'Cały rok',
   dashYearLabel: 'Rok pulpitu',
@@ -373,18 +372,17 @@ export const budgetTexts = {
   dashOfPlan: 'z planu',
   dashBalance: 'Saldo okresu',
   dashSavingsRate: 'Stopa oszczędności',
-  dashDays: 'Dni',
   dashNoValue: '—',
   dashColCategory: 'Kategoria',
   dashColTracked: 'Wykonanie',
-  dashColBudget: 'Plan',
-  dashColCompl: '% planu',
-  dashColRemaining: 'Pozostało',
-  dashColExcess: 'Przekroczenie',
+  dashColToPlan: 'Do planu',
+  dashNoPlan: 'bez planu',
+  dashOfPlanSuffix: 'planu',
+  dashOfAmount: 'z',
+  dashCapitalTitle: 'Kapitał',
   dashTotal: 'Razem',
   dashEmptySection: 'Brak danych w tym okresie.',
   dashNoCategories: 'Dodaj kategorie w zakładce Kategorie, aby zobaczyć pulpit.',
-  dashChartsTitle: 'Największe kategorie',
   settingsLegend: 'Ustawienia budżetu',
   startYearLabel: 'Rok startowy',
   shiftLegend: 'Późne wpływy',
@@ -512,8 +510,9 @@ export function contributionsText(formattedAmount: string): string {
   return `${budgetTexts.contributions} ${formattedAmount}`;
 }
 
-export function daysText(elapsed: number, total: number): string {
-  return `${elapsed} z ${total}`;
+/** Twarde spacje: na telefonie tekst łamie się między częściami, nie w środku. */
+export function periodNoteText(savingsRate: string, elapsed: number, total: number): string {
+  return `${budgetTexts.dashSavingsRate} ${savingsRate} · minęło\u00a0${elapsed}\u00a0z\u00a0${total}\u00a0dni`;
 }
 
 const ROW_FORMS = { one: 'wiersz', few: 'wiersze', many: 'wierszy' } as const;

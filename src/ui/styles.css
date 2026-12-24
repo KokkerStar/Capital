@@ -31,11 +31,6 @@
   --focus-glow: rgba(0, 113, 227, 0.2);
   --page-glow: none;
   /* Sloty 1–5 palety wykresów (T17); ciemne stopnie w motywie ciemnym */
-  --chart-1: #257de0;
-  --chart-2: #f47230;
-  --chart-3: #00b894;
-  --chart-4: #f2a600;
-  --chart-5: #ee7fac;
   --focus-ring: #0071e3;
   --radius: 16px;
   --radius-sm: 10px;
@@ -1322,75 +1317,6 @@ input[type='checkbox']:focus-visible {
   flex: 0 1 12rem;
 }
 
-.dashboard-kpi .dashboard-kpi-note {
-  font-size: 0.8125rem;
-  font-weight: 400;
-  color: var(--text-muted);
-}
-
-.dashboard-table td.amount-negative {
-  color: var(--danger);
-}
-
-.dashboard-charts h3 {
-  margin: 0 0 0.5rem;
-}
-
-.dashboard-chart-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 1rem;
-}
-
-.dashboard-chart {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 1rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-}
-
-.dashboard-chart figcaption {
-  align-self: flex-start;
-  font-weight: 600;
-}
-
-.budget-donut {
-  width: 160px;
-  height: 160px;
-}
-
-.dashboard-legend {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  width: 100%;
-}
-
-.dashboard-legend li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.5rem;
-  padding: 0.25rem 0;
-  font-size: 0.875rem;
-}
-
-.dashboard-legend-name {
-  flex: 1 1 6rem;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.dashboard-legend-value {
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-}
-
 /* T21: kreator importu transakcji */
 .budget-import {
   display: flex;
@@ -1631,8 +1557,7 @@ h3 {
 .summary-label,
 .summary-date,
 .empty-hint,
-.field label,
-.dashboard-kpi dt {
+.field label {
   letter-spacing: 0.005em;
 }
 
@@ -1835,30 +1760,10 @@ h3 {
   box-shadow: var(--shadow-sm);
 }
 
-.dashboard-chart,
 .plan-table-wrapper {
   border-color: var(--card-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
-}
-
-/* Kafelki KPI pulpitu budżetu */
-.dashboard-kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-  gap: 0.75rem;
-}
-
-.dashboard-kpi {
-  padding: 0.875rem 1rem;
-  background: var(--surface);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-sm);
-}
-
-.dashboard-kpi dd {
-  letter-spacing: -0.02em;
 }
 
 /* Pola formularzy */
@@ -1968,13 +1873,13 @@ h3 {
   .archived-section,
   .backup-card,
   .import-card,
+  .dashboard-card,
+  .settings-card,
   .dashboard-summary-card,
   .dashboard-allocation-card,
   .dashboard-empty-card,
   .outside-chart-card,
-  .dashboard-chart,
-  .plan-table-wrapper,
-  .dashboard-kpi {
+  .plan-table-wrapper {
     border: 1px solid var(--border);
   }
 }
@@ -2019,11 +1924,6 @@ h3 {
   --shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.28);
   --shadow-md: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 16px 40px rgba(0, 0, 0, 0.4);
   --material: rgba(11, 18, 32, 0.72);
-  --chart-1: #338ced;
-  --chart-2: #e76624;
-  --chart-3: #00a888;
-  --chart-4: #d28e05;
-  --chart-5: #e24d8b;
   --page-glow:
     radial-gradient(1100px 520px at 15% -10%, rgba(51, 140, 237, 0.14), transparent 70%),
     radial-gradient(900px 480px at 100% 0%, rgba(152, 135, 239, 0.08), transparent 70%);
@@ -2042,7 +1942,6 @@ h3 {
 }
 
 /* Wykresy: poświata wycinków w ciemnym motywie */
-:root[data-theme='dark'] .budget-donut,
 :root[data-theme='dark'] .allocation-chart {
   filter: drop-shadow(0 0 14px rgba(88, 166, 255, 0.18));
 }
@@ -2158,10 +2057,6 @@ h3 {
   box-shadow: inset -1px 0 0 var(--border);
 }
 
-.dashboard-table th:not(.plan-sticky) {
-  min-width: 8.25rem;
-}
-
 .plan-group-header th {
   padding-top: 0.875rem;
   font-weight: 500;
@@ -2227,10 +2122,6 @@ h3 {
 /* Odstęp daje gap kontenera */
 .budget-transactions .plan-year-bar {
   margin-bottom: 0;
-}
-
-.dashboard-chart-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
 }
 
 .transaction-item-confirming .action-group {
@@ -2630,12 +2521,6 @@ h3 {
     margin-left: auto;
     white-space: nowrap;
   }
-
-  .dashboard-kpi .dashboard-kpi-note {
-    flex: 1 1 100%;
-    text-align: right;
-    white-space: normal;
-  }
 }
 
 /* Ustawienia budżetu: karta z grupami (T29, D32) */
@@ -2741,4 +2626,247 @@ h3 {
 
 .budget-settings .field input[aria-invalid='true'] {
   border-color: var(--danger);
+}
+
+/* Pulpit budżetu: saldo, kapitał, wykonanie (T30, D32) */
+.budget-dashboard {
+  gap: 1.25rem;
+}
+
+.dashboard-card {
+  margin: 0;
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.budget-dashboard .dashboard-note {
+  margin: 0.375rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.budget-dashboard .plan-year-bar {
+  margin: 0;
+}
+
+.dashboard-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-summary dt {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.dashboard-summary dd {
+  margin: 0;
+}
+
+.dashboard-balance {
+  grid-column: 1 / -1;
+  padding-bottom: 1.125rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.dashboard-summary .dashboard-balance-value {
+  margin-top: 0.25rem;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.dashboard-kind dd {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.budget-dashboard .dashboard-kind .dashboard-note {
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+}
+
+.capital-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.capital-header h3,
+.capital-total,
+.performance-table caption {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.capital-total {
+  font-variant-numeric: tabular-nums;
+}
+
+.capital-allocation {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+
+.capital-allocation .allocation-chart-placeholder {
+  flex: 0 0 160px;
+  width: 160px;
+  height: 160px;
+}
+
+.capital-legend {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.capital-legend li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 4rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4375rem 0;
+}
+
+.capital-legend li + li {
+  border-top: 1px solid var(--border);
+}
+
+.capital-legend-name {
+  overflow-wrap: anywhere;
+}
+
+.capital-legend-share {
+  text-align: right;
+  color: var(--text-muted);
+}
+
+.capital-empty {
+  margin-top: 0.75rem;
+}
+
+.capital-empty p {
+  margin: 0 0 0.875rem;
+}
+
+.performance-wrapper {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.performance-wrapper:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.performance-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.performance-table caption {
+  padding-bottom: 0.375rem;
+  text-align: left;
+}
+
+.performance-table th,
+.performance-table td {
+  padding: 0.5625rem 0 0.5625rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+  text-align: right;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.performance-table th:first-child {
+  min-width: 5rem;
+  padding-left: 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.performance-table thead th {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.performance-table tbody th {
+  font-weight: 500;
+}
+
+.performance-table small {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.performance-table tfoot th,
+.performance-table tfoot td {
+  padding-bottom: 0;
+  font-weight: 600;
+  border-bottom: 0;
+}
+
+.performance-table .performance-empty {
+  padding: 0.75rem 0 0;
+  text-align: left;
+  color: var(--text-muted);
+  border-bottom: 0;
+}
+
+@media (max-width: 600px) {
+  .dashboard-summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .dashboard-kind {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    column-gap: 0.75rem;
+    padding: 0.625rem 0;
+  }
+
+  .dashboard-kind + .dashboard-kind {
+    border-top: 1px solid var(--border);
+  }
+
+  .dashboard-kind:last-child {
+    padding-bottom: 0;
+  }
+
+  .dashboard-kind dd {
+    text-align: right;
+  }
+
+  .dashboard-kind .dashboard-note {
+    grid-column: 1 / -1;
+  }
+
+  .capital-allocation {
+    flex-direction: column;
+  }
 }

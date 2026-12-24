@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-24. Mała zmiana, bez osobnego planu.
+`done` · zaakceptowane przez Człowieka 2026-12-24, PR #56.
 
 ## Cel
 

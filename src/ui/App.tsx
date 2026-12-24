@@ -79,7 +79,9 @@ function AppContent(): JSX.Element {
           <ClassesScreen />
         </section>
       ) : null}
-      {status.state === 'ready' && view === 'budget' ? <BudgetScreen /> : null}
+      {status.state === 'ready' && view === 'budget' ? (
+        <BudgetScreen onGoToClasses={() => setView('classes')} />
+      ) : null}
       {status.state === 'ready' && view === 'backup' ? <BackupScreen /> : null}
     </main>
   );
