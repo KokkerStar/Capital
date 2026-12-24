@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zlecone wprost przez Człowieka 2026-12-24, specyfikacja i wdrożenie w jednym PR (decyzja D34).
+`done` · PR #59 zmergowany 2026-12-24 · zlecone wprost przez Człowieka 2026-12-24, specyfikacja i wdrożenie w jednym PR (decyzja D34).
 
 ## Cel
 
