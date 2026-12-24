@@ -2,7 +2,13 @@ import 'fake-indexeddb/auto';
 import { StrictMode, type JSX } from 'react';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { parseBackup, serializeBackup, type Holding, type Valuation } from '../domain';
+import {
+  buildTransactionImport,
+  parseBackup,
+  serializeBackup,
+  type Holding,
+  type Valuation,
+} from '../domain';
 import { makeSyntheticBackupData } from '../domain/backup/test-fixtures';
 import {
   listValuations,
@@ -19,6 +25,7 @@ import {
   useBudgetSettings,
   useCapitalService,
   useHoldings,
+  useImportBatches,
   usePlanEntries,
   usePortfolioSnapshot,
   useToday,
@@ -890,6 +897,76 @@ describe('CapitalProvider', () => {
     });
     await waitFor(() => {
       expect(screen.getByTestId('tx')).toHaveTextContent('count:0');
+    });
+  });
+
+  it('re-renders transactions, categories and import batches after commitTransactionImport and undoImportBatch', async () => {
+    const dbName = nextDbName();
+    let capturedService: CapitalService | undefined;
+
+    function ImportProbe(): JSX.Element {
+      const items = useTransactions();
+      const categories = useBudgetCategories();
+      const batches = useImportBatches();
+      return (
+        <span data-testid="import">
+          {items === undefined || categories === undefined || batches === undefined
+            ? 'loading'
+            : `tx:${items.length} cat:${categories.length} batches:${batches.length}`}
+        </span>
+      );
+    }
+
+    render(
+      <CapitalProvider dbName={dbName}>
+        <Probe
+          onService={(service) => {
+            capturedService = service;
+          }}
+        />
+        <ImportProbe />
+      </CapitalProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('import')).toHaveTextContent('tx:0 cat:0 batches:0');
+    });
+
+    let batchId = '';
+    await act(async () => {
+      const report = buildTransactionImport({
+        sheet: {
+          name: 'Arkusz',
+          rows: [
+            ['Data', 'Typ', 'Kategoria', 'Kwota'],
+            ['2026-12-10', 'Wpływ', 'Wpływ A', 100],
+          ],
+        },
+        mapping: { headerRow: 0, columns: { date: 0, kind: 1, category: 2, amount: 3 } },
+        resolutions: new Map(),
+        categories: [],
+        transactions: [],
+      });
+      const result = await capturedService!.commitTransactionImport({
+        report,
+        resolutions: new Map(),
+        source: 'csv',
+        fileName: 'eksport.csv',
+        backupRef: 'capital-backup-2026-12-10.json',
+        skipDuplicates: true,
+      });
+      if (!result.ok) throw new Error('commit');
+      batchId = result.value.id;
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('import')).toHaveTextContent('tx:1 cat:1 batches:1');
+    });
+
+    await act(async () => {
+      await capturedService!.undoImportBatch(batchId);
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('import')).toHaveTextContent('tx:0 cat:0 batches:0');
     });
   });
 

@@ -14,6 +14,8 @@ import {
   validateBudgetCategory,
   validateBudgetSettings,
   categoryLink,
+  categoryKeyId,
+  suggestCategoryResolutions,
   validatePlanEntry,
   validateTransaction,
   validateHolding,
@@ -31,6 +33,9 @@ import {
   type BudgetPlanEntry,
   type BudgetSettings,
   type BudgetValidationIssue,
+  type CategoryResolution,
+  type ImportBatch,
+  type TransactionImportReport,
   type Holding,
   type HoldingInput,
   type IsoDate,
@@ -67,7 +72,11 @@ import {
   putSettings,
   putValuation,
   replaceAll,
+  commitImportBatch,
+  deleteImportBatch,
+  listImportBatches,
   type CapitalDatabase,
+  type ImportBatchDeletion,
 } from '../storage';
 
 export interface AppDeps {
@@ -94,6 +103,18 @@ export interface ImportPreview {
   incoming: BackupCounts;
   current: BackupCounts;
 }
+
+export interface TransactionImportCommit {
+  report: TransactionImportReport;
+  resolutions: ReadonlyMap<string, CategoryResolution>;
+  source: 'xlsx' | 'csv';
+  fileName: string;
+  /** Nazwa pliku kopii zapasowej pobranej przed zapisem (D23). */
+  backupRef: string;
+  skipDuplicates: boolean;
+}
+
+export type TransactionImportError = 'nothingToImport' | 'staleCategories' | 'invalidDraft';
 
 export interface CapitalService {
   listAssetClasses(opts?: { includeArchived?: boolean }): Promise<AssetClass[]>;
@@ -144,6 +165,12 @@ export interface CapitalService {
   exportBackup(): Promise<{ fileName: string; json: string }>;
   previewImport(text: string): Promise<Result<ImportPreview, BackupIssue[]>>;
   importBackup(file: BackupFile): Promise<void>;
+
+  commitTransactionImport(
+    input: TransactionImportCommit,
+  ): Promise<Result<ImportBatch, TransactionImportError>>;
+  undoImportBatch(batchId: string): Promise<Result<ImportBatchDeletion, 'notFound'>>;
+  listImportBatches(): Promise<ImportBatch[]>;
 }
 
 export class NotFoundError extends Error {
@@ -764,6 +791,114 @@ export function createCapitalService(db: CapitalDatabase, deps?: Partial<AppDeps
 
     async importBackup(file) {
       await replaceAll(db, file.data);
+    },
+
+    async commitTransactionImport(input) {
+      const drafts = input.report.drafts.filter(
+        (draft) => !(input.skipDuplicates && draft.duplicateOfExisting),
+      );
+      if (drafts.length === 0) {
+        return err('nothingToImport');
+      }
+
+      const all = await listBudgetCategories(db, { includeArchived: true });
+      const byId = new Map(all.map((category) => [category.id, category]));
+      const suggested = suggestCategoryResolutions(input.report.categoryKeys, all);
+      const timestamp = resolvedDeps.now();
+      const batchId = resolvedDeps.newId();
+      const categoryIdByKey = new Map<string, string>();
+      const newCategories: BudgetCategory[] = [];
+
+      for (const draft of drafts) {
+        const keyId = categoryKeyId(draft.categoryKey);
+        if (categoryIdByKey.has(keyId)) {
+          continue;
+        }
+        const resolution = input.resolutions.get(keyId) ?? suggested.get(keyId);
+        if (resolution?.action === 'existing') {
+          const category = byId.get(resolution.categoryId);
+          if (!category || category.archived || category.kind !== draft.categoryKey.kind) {
+            return err('staleCategories');
+          }
+          categoryIdByKey.set(keyId, category.id);
+        } else if (resolution?.action === 'create') {
+          const validation = validateBudgetCategory(draft.categoryKey);
+          if (!validation.ok) {
+            return err('invalidDraft');
+          }
+          const { kind, name } = validation.value;
+          if (isDuplicateCategoryName(name, kind, [...all, ...newCategories])) {
+            return err('staleCategories');
+          }
+          const record: BudgetCategory = {
+            id: resolvedDeps.newId(),
+            kind,
+            name,
+            order: nextOrder(
+              [...all, ...newCategories].filter((category) => category.kind === kind),
+            ),
+            archived: false,
+            importBatchId: batchId,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          };
+          newCategories.push(record);
+          categoryIdByKey.set(keyId, record.id);
+        } else {
+          return err('staleCategories');
+        }
+      }
+
+      const transactions: Transaction[] = [];
+      for (const draft of drafts) {
+        const categoryId = categoryIdByKey.get(categoryKeyId(draft.categoryKey))!;
+        const fields: TransactionDraft = {
+          date: draft.date,
+          kind: draft.kind,
+          categoryId,
+          amountMinor: draft.amountMinor,
+        };
+        if (draft.details !== undefined) {
+          fields.details = draft.details;
+        }
+        const validation = validateTransaction(
+          { ...fields, currency: BASE_CURRENCY },
+          { kind: draft.categoryKey.kind },
+        );
+        if (!validation.ok) {
+          return err('invalidDraft');
+        }
+        transactions.push({
+          id: resolvedDeps.newId(),
+          ...validation.value,
+          currency: BASE_CURRENCY,
+          importBatchId: batchId,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        });
+      }
+
+      const batch: ImportBatch = {
+        id: batchId,
+        source: input.source,
+        fileName: input.fileName,
+        importedAt: timestamp,
+        counts: { transactions: transactions.length, categories: newCategories.length },
+        backupRef: input.backupRef,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      };
+      await commitImportBatch(db, { batch, categories: newCategories, transactions });
+      return ok(batch);
+    },
+
+    async undoImportBatch(batchId) {
+      const result = await deleteImportBatch(db, batchId);
+      return result === null ? err('notFound') : ok(result);
+    },
+
+    async listImportBatches() {
+      return listImportBatches(db);
     },
   };
 }

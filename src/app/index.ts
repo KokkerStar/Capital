@@ -7,6 +7,7 @@ export {
   useBudgetSettings,
   useCapitalService,
   useHoldings,
+  useImportBatches,
   usePlanEntries,
   usePortfolioSnapshot,
   useToday,
@@ -22,6 +23,8 @@ export {
   type CapitalService,
   type CommandResult,
   type ImportPreview,
+  type TransactionImportCommit,
+  type TransactionImportError,
   type TransactionDraft,
   type ValuationDraft,
 } from './capitalService';

@@ -14,6 +14,7 @@ import {
   type BudgetPlanEntry,
   type BudgetSettings,
   type Holding,
+  type ImportBatch,
   type IsoDate,
   type PortfolioSnapshot,
   type Transaction,
@@ -272,6 +273,21 @@ export function CapitalProvider({
         await rawService.importBackup(file);
         bump();
       },
+      async commitTransactionImport(input) {
+        const result = await rawService.commitTransactionImport(input);
+        if (result.ok) {
+          bump();
+        }
+        return result;
+      },
+      async undoImportBatch(batchId) {
+        const result = await rawService.undoImportBatch(batchId);
+        if (result.ok) {
+          bump();
+        }
+        return result;
+      },
+      listImportBatches: () => rawService.listImportBatches(),
     };
   }, [rawService]);
 
@@ -628,4 +644,37 @@ export function useTransactions(opts?: { to?: IsoDate }): Transaction[] | undefi
   }, [service, version, to]);
 
   return service && state && state.service === service && state.to === to ? state.items : undefined;
+}
+
+interface ImportBatchesQueryState {
+  service: CapitalService;
+  items: ImportBatch[];
+}
+
+/** Paczki importu od najnowszej (T20); odświeżane po każdej mutacji. */
+export function useImportBatches(): ImportBatch[] | undefined {
+  const { service, version } = useCapitalContext();
+  const [state, setState] = useState<ImportBatchesQueryState | undefined>(undefined);
+
+  useEffect(() => {
+    if (!service) {
+      return;
+    }
+    let cancelled = false;
+    service
+      .listImportBatches()
+      .then((items) => {
+        if (!cancelled) {
+          setState({ service, items });
+        }
+      })
+      .catch(() => {
+        // Błąd po unieważnieniu efektu (np. zamknięta baza przy odmontowaniu).
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [service, version]);
+
+  return service && state && state.service === service ? state.items : undefined;
 }
