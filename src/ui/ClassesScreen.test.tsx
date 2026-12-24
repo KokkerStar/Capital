@@ -415,7 +415,9 @@ describe('ClassesScreen', () => {
       await screen.findByText(deleteQuestion('Pozycja A'));
       await user.click(screen.getByRole('button', { name: texts.confirmDeleteButton }));
       await waitFor(() => expect(within(section).queryByText('Pozycja A')).toBeNull());
-      expect(within(section).getByRole('heading', { name: 'Akcje' })).toHaveFocus();
+      await waitFor(() =>
+        expect(within(section).getByRole('heading', { name: 'Akcje' })).toHaveFocus(),
+      );
     });
 
     it('offers archiving for a holding with a valuation', async () => {
@@ -451,7 +453,9 @@ describe('ClassesScreen', () => {
       await screen.findByText(deleteQuestion('Krypto'));
       await user.click(screen.getByRole('button', { name: texts.confirmDeleteButton }));
       await waitFor(() => expect(screen.queryByRole('heading', { name: 'Krypto' })).toBeNull());
-      expect(screen.getByRole('group', { name: texts.classesSectionTitle })).toHaveFocus();
+      await waitFor(() =>
+        expect(screen.getByRole('group', { name: texts.classesSectionTitle })).toHaveFocus(),
+      );
     });
   });
 });

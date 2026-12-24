@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from './App';
@@ -342,10 +342,25 @@ describe('BudgetScreen (via App)', () => {
       await user.click(trash('Wydatek B'));
 
       expect(await screen.findByText(deleteQuestion('Wydatek B'))).toBeInTheDocument();
-      await user.dblClick(screen.getByRole('button', { name: texts.confirmDeleteButton }));
+      await user.click(screen.getByRole('button', { name: texts.confirmDeleteButton }));
       await expect.poll(() => namesIn('expense')).toEqual([]);
       expect(screen.queryByRole('alert')).toBeNull();
-      expect(within(kindSection('expense')).getByRole('heading', { level: 3 })).toHaveFocus();
+      // Wiersz znika przy odświeżeniu danych, chwilę przed przeniesieniem fokusu.
+      await waitFor(() =>
+        expect(within(kindSection('expense')).getByRole('heading', { level: 3 })).toHaveFocus(),
+      );
+    });
+
+    it('deletes one category on a double tap', async () => {
+      const { user } = await renderBudget();
+      await addExpense(user, 'Wydatek B');
+      await addExpense(user, 'Wydatek C');
+      await user.click(trash('Wydatek B'));
+
+      // Fokusu nie sprawdzamy: drugie dotknięcie trafia już obok przycisku i go zdejmuje.
+      await user.dblClick(await screen.findByRole('button', { name: texts.confirmDeleteButton }));
+      await expect.poll(() => namesIn('expense')).toEqual(['Wydatek C']);
+      expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('keeps the row on Anuluj and Escape and returns focus to the bin', async () => {
@@ -411,7 +426,9 @@ describe('BudgetScreen (via App)', () => {
       await user.click(trash('Wydatek B'));
       await user.click(await screen.findByRole('button', { name: texts.confirmDeleteButton }));
       await expect.poll(() => screen.queryByText('Wydatek B', { exact: false })).toBeNull();
-      expect(within(kindSection('expense')).getByRole('heading', { level: 3 })).toHaveFocus();
+      await waitFor(() =>
+        expect(within(kindSection('expense')).getByRole('heading', { level: 3 })).toHaveFocus(),
+      );
     });
   });
 
