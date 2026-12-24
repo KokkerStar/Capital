@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · czeka na akceptację Człowieka (razem z [`T25`](T25-delete-items.md)). Nie merguj przed akceptacją.
+`approved` · zaakceptowane przez Człowieka 2026-12-24 · plan: [`T24-mobile-ergonomics.plan.md`](T24-mobile-ergonomics.plan.md).
 
 ## Cel
 

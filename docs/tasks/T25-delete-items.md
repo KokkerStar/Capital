@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · czeka na akceptację Człowieka (razem z [`T24`](T24-mobile-ergonomics.md)). Nie merguj przed akceptacją. Wdrożenie po T24, bo używa `IconButton`.
+`approved` · zaakceptowane przez Człowieka 2026-12-24 · plan: [`T25-delete-items.plan.md`](T25-delete-items.plan.md). Wdrożenie po T24, bo używa `IconButton`.
 
 ## Cel
 
