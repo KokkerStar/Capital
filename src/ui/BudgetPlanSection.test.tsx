@@ -49,6 +49,7 @@ describe('BudgetPlanSection (via App)', () => {
     await screen.findByRole('heading', { level: 2, name: texts.dashboardTitle });
     await user.click(screen.getByRole('button', { name: texts.navBudget }));
     await screen.findByRole('heading', { level: 2, name: budgetTexts.title });
+    await user.click(screen.getByRole('button', { name: budgetTexts.tabCategories }));
     return { user };
   }
 

@@ -1,0 +1,172 @@
+import 'fake-indexeddb/auto';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
+import { App } from './App';
+import { budgetTexts, planCellLabel, texts } from './texts';
+
+function deleteDb(name: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.deleteDatabase(name);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => resolve();
+  });
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+type Kind = 'income' | 'expense' | 'savings';
+
+const now = new Date();
+const YEAR = now.getFullYear();
+const MONTH_INDEX = now.getMonth();
+const MONTH = String(MONTH_INDEX + 1).padStart(2, '0');
+const DATE = `${YEAR}-${MONTH}-01`;
+
+function norm(text: string | null | undefined): string {
+  return (text ?? '').replace(/\s/g, ' ');
+}
+
+describe('BudgetDashboardSection (via App)', () => {
+  const createdDbs: string[] = [];
+
+  afterEach(async () => {
+    cleanup();
+    while (createdDbs.length > 0) {
+      await deleteDb(createdDbs.pop()!);
+    }
+  });
+
+  async function renderBudget(): Promise<User> {
+    const user = userEvent.setup();
+    const dbName = `capital-test-${crypto.randomUUID()}`;
+    createdDbs.push(dbName);
+    render(<App dbName={dbName} />);
+    await screen.findByRole('heading', { level: 2, name: texts.dashboardTitle });
+    await user.click(screen.getByRole('button', { name: texts.navBudget }));
+    await screen.findByRole('heading', { level: 2, name: budgetTexts.title });
+    return user;
+  }
+
+  function tab(name: string): HTMLElement {
+    const tabs = screen.getByRole('group', { name: budgetTexts.tabsLabel });
+    return within(tabs).getByRole('button', { name });
+  }
+
+  async function addCategory(user: User, kind: Kind, name: string): Promise<void> {
+    const section = await screen.findByRole('region', { name: budgetTexts.kindTitles[kind] });
+    await user.type(within(section).getByLabelText(budgetTexts.newCategoryLabel), name);
+    await user.click(within(section).getByRole('button', { name: budgetTexts.addButton }));
+    await within(section).findByText(name);
+  }
+
+  async function setPlan(user: User, name: string, value: string): Promise<void> {
+    const input = await screen.findByLabelText(planCellLabel(name, MONTH_INDEX, YEAR));
+    await user.clear(input);
+    await user.type(input, `${value}{Tab}`);
+  }
+
+  async function addTx(user: User, kind: Kind, category: string, amount: string): Promise<void> {
+    const before = document.querySelectorAll('.transaction-item').length;
+    await user.click(await screen.findByRole('button', { name: budgetTexts.txAdd }));
+    const form = screen.getByRole('group', { name: budgetTexts.txFormAddLegend });
+    await user.click(within(form).getByLabelText(budgetTexts.kindSingular[kind]));
+    fireEvent.change(within(form).getByLabelText(budgetTexts.txDateLabel), {
+      target: { value: DATE },
+    });
+    await user.selectOptions(within(form).getByLabelText(budgetTexts.txCategoryLabel), category);
+    await user.type(within(form).getByLabelText(budgetTexts.txAmountLabel), amount);
+    await user.click(within(form).getByRole('button', { name: texts.saveButton }));
+    await expect.poll(() => document.querySelectorAll('.transaction-item').length).toBe(before + 1);
+  }
+
+  async function seed(user: User): Promise<void> {
+    await user.click(tab(budgetTexts.tabCategories));
+    await addCategory(user, 'income', 'Wpływ A');
+    await addCategory(user, 'expense', 'Wydatek B');
+    await addCategory(user, 'expense', 'Wydatek C');
+    await addCategory(user, 'savings', 'Oszczędność C');
+    await user.click(tab(budgetTexts.tabPlan));
+    await setPlan(user, 'Wpływ A', '5000');
+    await setPlan(user, 'Wydatek B', '1000');
+    await setPlan(user, 'Oszczędność C', '1000');
+    await user.click(tab(budgetTexts.tabTransactions));
+    await addTx(user, 'income', 'Wpływ A', '5000');
+    await addTx(user, 'expense', 'Wydatek B', '1200');
+    await addTx(user, 'expense', 'Wydatek C', '200');
+    await addTx(user, 'savings', 'Oszczędność C', '1000');
+    await user.click(tab(budgetTexts.tabDashboard));
+  }
+
+  function kpi(label: string): string {
+    const list = screen.getByLabelText(budgetTexts.dashKpiLabel);
+    const term = within(list).getByText(label, { selector: 'dt' });
+    return Array.from(term.parentElement!.querySelectorAll('dd'))
+      .map((dd) => norm(dd.textContent))
+      .join(' | ');
+  }
+
+  function rowCells(table: HTMLElement, name: string): string[] {
+    const header = within(table).getByRole('rowheader', { name: new RegExp(`^${name}`) });
+    return Array.from(header.closest('tr')!.querySelectorAll('td')).map((td) =>
+      norm(td.textContent),
+    );
+  }
+
+  it('asks to add categories when there are none', async () => {
+    await renderBudget();
+    expect(await screen.findByText(budgetTexts.dashNoCategories)).toBeInTheDocument();
+  });
+
+  it('shows KPIs, performance tables and chart legends for the current month', async () => {
+    const user = await renderBudget();
+    await seed(user);
+
+    await screen.findByLabelText(budgetTexts.dashKpiLabel);
+    expect(kpi('Wpływy')).toBe('5000,00 zł | z planu 5000,00 zł');
+    expect(kpi('Wydatki')).toBe('1400,00 zł | z planu 1000,00 zł');
+    expect(kpi(budgetTexts.dashBalance)).toBe('2600,00 zł');
+    expect(kpi(budgetTexts.dashSavingsRate)).toBe(`20,00% | ${budgetTexts.savingsRateAllocated}`);
+
+    const expenses = screen.getByRole('table', { name: 'Wydatki' });
+    expect(rowCells(expenses, 'Wydatek B')).toEqual([
+      '1200,00 zł',
+      '1000,00 zł',
+      '120,00%',
+      '0,00 zł',
+      '200,00 zł',
+    ]);
+    expect(rowCells(expenses, 'Wydatek C')).toEqual([
+      '200,00 zł',
+      '0,00 zł',
+      budgetTexts.dashNoValue,
+      '0,00 zł',
+      '200,00 zł',
+    ]);
+
+    const legend = await screen.findByRole('list', { name: 'Wydatki' });
+    expect(
+      within(legend)
+        .getAllByRole('listitem')
+        .map((li) => norm(li.textContent)),
+    ).toEqual(['Wydatek B1200,00 zł · 85,71%', 'Wydatek C200,00 zł · 14,29%']);
+  });
+
+  it('switches to the whole year and to an empty year', async () => {
+    const user = await renderBudget();
+    await seed(user);
+    await screen.findByLabelText(budgetTexts.dashKpiLabel);
+
+    await user.selectOptions(
+      screen.getByLabelText(budgetTexts.dashPeriodLabel),
+      budgetTexts.dashWholeYear,
+    );
+    expect(kpi('Wydatki')).toBe('1400,00 zł | z planu 1000,00 zł');
+    expect(kpi(budgetTexts.dashDays)).toMatch(/ z 36[56]$/);
+
+    await user.click(screen.getByRole('button', { name: budgetTexts.previousYear }));
+    expect(screen.getByLabelText(budgetTexts.dashYearLabel)).toHaveTextContent(String(YEAR - 1));
+    expect(await screen.findAllByText(budgetTexts.dashEmptySection)).toHaveLength(3);
+    expect(screen.queryByRole('list', { name: 'Wydatki' })).toBeNull();
+  });
+});
