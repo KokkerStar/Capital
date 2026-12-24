@@ -112,3 +112,13 @@ export {
   type CapitalContributions,
   type CapitalLink,
 } from './budget/contributions';
+export {
+  MAX_IMPORT_BYTES,
+  MAX_IMPORT_ROWS,
+  type ImportParseError,
+  type RawCell,
+  type RawSheet,
+  type RawWorkbook,
+} from './import/types';
+export { importSourceOf, trimRows } from './import/rows';
+export { parseCsv } from './import/csv';
