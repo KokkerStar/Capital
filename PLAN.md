@@ -146,7 +146,7 @@ Każde zadanie: osobna specyfikacja `docs/tasks/TNN-slug.md`, osobny PR, zielone
 | T08 | Kopia zapasowa: eksport/import JSON | round-trip eksport→import daje identyczne dane; błędny plik nie zmienia bazy |
 | T09 | Domknięcie MVP: stany puste, błędy, a11y, `storage.persist`, wydanie `v0.1.0` | checklista MVP odhaczona, tag `v0.1.0` |
 
-### Etap 2 — Budżet
+### Etap 2 — Budżet ✅ (T10–T17 done)
 
 | ID | Zadanie | Wynik sprawdzalny |
 | -- | ------- | ----------------- |
@@ -159,7 +159,7 @@ Każde zadanie: osobna specyfikacja `docs/tasks/TNN-slug.md`, osobny PR, zielone
 | T16 | Powiązanie oszczędności z kapitałem | wpłaty widoczne przy klasie/pozycji; decyzja modelu w „Decyzjach” |
 | T17 | UI: pulpit budżetu (rok/okres, KPI, tabela wykonania, wykresy) | wartości zgodne z T11 dla danych testowych |
 
-### Etap 3 — Most z Excela
+### Etap 3 — Most z Excela ✅ (T18–T21 done 2026-12-24)
 
 | ID | Zadanie | Wynik sprawdzalny |
 | -- | ------- | ----------------- |
