@@ -1250,6 +1250,10 @@ input[type='checkbox']:focus-visible {
   min-width: 0;
 }
 
+.budget-category-label .budget-category-name {
+  flex: none;
+}
+
 .budget-link {
   display: block;
   font-size: 0.8125rem;
