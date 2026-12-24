@@ -11,6 +11,7 @@ import {
   buildPortfolioSnapshot,
   type AssetClass,
   type BudgetCategory,
+  type BudgetPlanEntry,
   type BudgetSettings,
   type Holding,
   type IsoDate,
@@ -225,6 +226,14 @@ export function CapitalProvider({
       },
       async updateBudgetSettings(input) {
         const result = await rawService.updateBudgetSettings(input);
+        if (result.ok) {
+          bump();
+        }
+        return result;
+      },
+      listPlanEntries: (opts) => rawService.listPlanEntries(opts),
+      async setPlanAmount(categoryId, month, amountMinor) {
+        const result = await rawService.setPlanAmount(categoryId, month, amountMinor);
         if (result.ok) {
           bump();
         }
@@ -521,4 +530,40 @@ export function useBudgetSettings(): BudgetSettings | undefined {
   }, [service, version]);
 
   return service && state && state.service === service ? state.value : undefined;
+}
+
+interface PlanEntriesQueryState {
+  service: CapitalService;
+  year: number;
+  items: BudgetPlanEntry[];
+}
+
+export function usePlanEntries(year: number): BudgetPlanEntry[] | undefined {
+  const { service, version } = useCapitalContext();
+  const [state, setState] = useState<PlanEntriesQueryState | undefined>(undefined);
+
+  useEffect(() => {
+    if (!service) {
+      return;
+    }
+    setState((prev) => (prev && prev.service === service && prev.year === year ? prev : undefined));
+    let cancelled = false;
+    service
+      .listPlanEntries({ year })
+      .then((result) => {
+        if (!cancelled) {
+          setState({ service, year, items: result });
+        }
+      })
+      .catch(() => {
+        // Błąd po unieważnieniu efektu (np. zamknięta baza przy odmontowaniu).
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [service, version, year]);
+
+  return service && state && state.service === service && state.year === year
+    ? state.items
+    : undefined;
 }

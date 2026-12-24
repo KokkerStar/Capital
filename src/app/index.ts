@@ -7,6 +7,7 @@ export {
   useBudgetSettings,
   useCapitalService,
   useHoldings,
+  usePlanEntries,
   usePortfolioSnapshot,
   useToday,
   useValuations,

@@ -19,6 +19,7 @@ import {
   useBudgetSettings,
   useCapitalService,
   useHoldings,
+  usePlanEntries,
   usePortfolioSnapshot,
   useToday,
   useValuations,
@@ -796,6 +797,47 @@ describe('CapitalProvider', () => {
     await waitFor(() => {
       expect(screen.getByTestId('budget-categories')).toHaveTextContent('Wydatek B');
       expect(screen.getByTestId('budget-mode')).toHaveTextContent('notSpent');
+    });
+  });
+
+  it('re-renders usePlanEntries after setPlanAmount', async () => {
+    const dbName = nextDbName();
+    let capturedService: CapitalService | undefined;
+
+    function PlanProbe(): JSX.Element {
+      const entries = usePlanEntries(2026);
+      return (
+        <span data-testid="plan">
+          {entries === undefined ? 'loading' : entries.map((e) => e.amountMinor).join(',')}
+        </span>
+      );
+    }
+
+    render(
+      <CapitalProvider dbName={dbName}>
+        <Probe
+          onService={(service) => {
+            capturedService = service;
+          }}
+        />
+        <PlanProbe />
+      </CapitalProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('status')).toHaveTextContent('ready');
+      expect(screen.getByTestId('plan')).not.toHaveTextContent('loading');
+    });
+
+    await act(async () => {
+      const cat = await capturedService!.createBudgetCategory({ kind: 'income', name: 'Wpływ A' });
+      if (!cat.ok) throw new Error('setup');
+      const saved = await capturedService!.setPlanAmount(cat.value.id, '2026-03', 12_345);
+      expect(saved.ok).toBe(true);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('plan')).toHaveTextContent('12345');
     });
   });
 });
