@@ -1,5 +1,6 @@
 import {
   pluralPl,
+  type ActualPlanSource,
   type BudgetKind,
   type BudgetValidationCode,
   type AmountParseError,
@@ -8,6 +9,7 @@ import {
   type ImportField,
   type ImportIssueCode,
   type ImportParseError,
+  type IsoMonth,
   type PlanImportIssue,
   type PlanImportIssueCode,
   type ValidationCode,
@@ -673,11 +675,16 @@ export function importMoreIssuesText(count: number): string {
 }
 
 export const planProposalTexts = {
-  intro: 'Podaj, o ile procent zmienić plan. Minus zmniejsza kwoty, np. -5.',
+  intro: 'Podaj, o ile procent zmienić kwoty. Minus zmniejsza kwoty, np. -5.',
   ratesLegend: 'Zmiana w %',
   rateHeader: 'Zmiana %',
   categoryHint: 'Puste pole przy kategorii oznacza procent całej grupy.',
-  noSource: 'brak planu',
+  noSource: 'brak kwot',
+  sourceLabel: 'Podstawa propozycji',
+  sourcePlan: 'Plan',
+  sourceActual: 'Wykonanie',
+  actualUnavailable:
+    'Propozycję z wykonania zobaczysz, gdy zakończy się pierwszy miesiąc z transakcjami.',
   invalidRate: 'Wpisz procent od -100 do 1000, np. 3,5.',
   outOfRange: 'Kwoty po zmianie są za duże. Zmniejsz procent.',
   nothing: 'Nie ma nowych kwot do zapisania.',
@@ -698,6 +705,39 @@ export function planProposalSaveButton(year: number): string {
 
 export function planProposalSourceText(year: number, amount: string): string {
   return `${year}: ${amount}`;
+}
+
+/** Nazwy miesięcy; trzy i więcej kolejnych jako zakres, np. „styczeń–maj, lipiec”. */
+export function monthRangesText(months: readonly IsoMonth[]): string {
+  const runs: number[][] = [];
+  for (const index of months.map((month) => Number(month.slice(5, 7)) - 1)) {
+    const run = runs.at(-1);
+    if (run && run.at(-1) === index - 1) {
+      run.push(index);
+    } else {
+      runs.push([index]);
+    }
+  }
+  const name = (index: number) => budgetTexts.monthLong[index]!;
+  return runs
+    .map((run) =>
+      run.length > 2 ? `${name(run[0]!)}–${name(run.at(-1)!)}` : run.map(name).join(', '),
+    )
+    .join(', ');
+}
+
+/** Skąd pochodzą kwoty poszczególnych miesięcy przy propozycji z wykonania. */
+export function planProposalActualLines(source: ActualPlanSource): string[] {
+  const { actualMonths, planMonths, emptyMonths } = source;
+  return [
+    `Z wykonania: ${monthRangesText(actualMonths)}.`,
+    ...(planMonths.length > 0
+      ? [`Z planu, bo miesiąc trwa lub nie ma transakcji: ${monthRangesText(planMonths)}.`]
+      : []),
+    ...(emptyMonths.length > 0
+      ? [`Bez wykonania i planu, zostaną puste: ${monthRangesText(emptyMonths)}.`]
+      : []),
+  ];
 }
 
 export function planProposalRateLabel(name: string): string {

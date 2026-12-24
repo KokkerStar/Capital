@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BudgetCategory, BudgetPlanEntry } from '../domain';
 import { buildProposalView, parseRate, type ProposalRateTexts } from './budgetPlanProposalData';
+import { planProposalActualLines } from './texts';
 
 const META = { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' };
 const CATEGORIES: BudgetCategory[] = [
@@ -41,6 +42,22 @@ describe('parseRate', () => {
   });
 });
 
+describe('planProposalActualLines', () => {
+  it('shortens runs of months and leaves out empty groups', () => {
+    expect(
+      planProposalActualLines({
+        amounts: [],
+        actualMonths: ['2026-01', '2026-02', '2026-03', '2026-05', '2026-07', '2026-08'],
+        planMonths: ['2026-12'],
+        emptyMonths: [],
+      }),
+    ).toEqual([
+      'Z wykonania: styczeń–marzec, maj, lipiec, sierpień.',
+      'Z planu, bo miesiąc trwa lub nie ma transakcji: grudzień.',
+    ]);
+  });
+});
+
 describe('buildProposalView', () => {
   const source = [
     entry('I1', '2026-02', 10_000),
@@ -58,6 +75,11 @@ describe('buildProposalView', () => {
     const replaced = view({ categories: { E1: '10' } }, source, true);
     if (!replaced.ok) throw new Error('view');
     expect(replaced.value.grid.sections[1].totals.total).toBe(2_200);
+  });
+
+  it('ignores the rate of a category that has no amounts in the source', () => {
+    const result = view({ categories: { E1: 'x' } }, [entry('I1', '2026-01', 1_000)]);
+    expect(result.ok).toBe(true);
   });
 
   it('reports a wrong rate and sums that are too large', () => {

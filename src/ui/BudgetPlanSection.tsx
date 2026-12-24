@@ -5,10 +5,12 @@ import {
   useCapitalService,
   usePlanEntries,
   useToday,
+  useTransactions,
 } from '../app';
 import {
   addMonths,
   BASE_CURRENCY,
+  buildActualPlanSource,
   clampToStartYear,
   firstBudgetMonth,
   formatMoney,
@@ -254,6 +256,7 @@ export function BudgetPlanSection(): JSX.Element {
   const year = Number(month.slice(0, 4));
   const categories = useBudgetCategories({ includeArchived: true });
   const entries = usePlanEntries(year);
+  const transactions = useTransactions();
 
   const step = range === 'year' ? 12 : 1;
   const atStart =
@@ -308,7 +311,12 @@ export function BudgetPlanSection(): JSX.Element {
     </div>
   );
 
-  if (categories === undefined || entries === undefined || settings === undefined) {
+  if (
+    categories === undefined ||
+    entries === undefined ||
+    transactions === undefined ||
+    settings === undefined
+  ) {
     return (
       <div className="budget-plan">
         {toolbar}
@@ -327,12 +335,27 @@ export function BudgetPlanSection(): JSX.Element {
     );
   }
 
+  const active = new Set(categories.filter((item) => !item.archived).map((item) => item.id));
+  const hasActive = (items: readonly { categoryId: string }[]): boolean =>
+    items.some((item) => active.has(item.categoryId));
+  const actualSource = buildActualPlanSource({
+    year,
+    currentMonth: monthOf(today),
+    planEntries: entries,
+    transactions,
+    shift: settings.lateIncomeShift,
+  });
+  const planSource = hasActive(entries) ? entries : null;
+  const actual =
+    actualSource.actualMonths.length > 0 && hasActive(actualSource.amounts) ? actualSource : null;
+
   if (proposing) {
     return (
       <BudgetPlanProposal
         sourceYear={year}
         categories={categories}
-        sourceEntries={entries}
+        planEntries={planSource}
+        actual={actual}
         onCancel={() => {
           returnFocusRef.current = true;
           setProposing(false);
@@ -346,9 +369,6 @@ export function BudgetPlanSection(): JSX.Element {
       />
     );
   }
-
-  const active = new Set(categories.filter((item) => !item.archived).map((item) => item.id));
-  const canPropose = entries.some((entry) => active.has(entry.categoryId));
 
   return (
     <div className="budget-plan">
@@ -365,7 +385,7 @@ export function BudgetPlanSection(): JSX.Element {
         month={month}
         editing={mode === 'edit'}
       />
-      {canPropose ? (
+      {planSource || actual ? (
         <button
           type="button"
           className="btn btn-secondary"
