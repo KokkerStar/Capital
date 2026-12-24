@@ -168,6 +168,13 @@ Każde zadanie: osobna specyfikacja `docs/tasks/TNN-slug.md`, osobny PR, zielone
 | T20 | Zapis importu: schemat v3 (`importBatches`), kopia v3, zapis atomowy z `importBatchId`, cofnięcie paczki (storage + app) | błąd w połowie = baza bez zmian; „cofnij import” usuwa tylko tę paczkę |
 | T21 | UI kreatora importu: plik → arkusz → kolumny → kategorie → raport → kopia → zapis; lista paczek z „Cofnij import” | pełny przepływ na syntetycznym pliku w 360 i 1280 px |
 
+### Ergonomia (po Etapie 3)
+
+| ID | Zadanie | Wynik sprawdzalny |
+| -- | ------- | ----------------- |
+| T24 | Ergonomia mobilna: nawigacja i zakładki w jednym wierszu, tabele z przyklejoną kolumną, ikonki akcji | pomiary ze specyfikacji przy 360 i 320 px; 0 px poziomego scrolla strony |
+| T25 | Usuwanie kategorii, pozycji i klas bez historii, z potwierdzeniem w miejscu | element z historią nie da się usunąć; baza spójna po usunięciu |
+
 ## 8. Decyzje
 
 Format: `D<n> · data · decyzja · uzasadnienie · status`. Status `zatwierdzona` tylko po słowach Człowieka.
@@ -203,3 +210,5 @@ Format: `D<n> · data · decyzja · uzasadnienie · status`. Status `zatwierdzon
 | D24 | Kreator importu (T21): zakładka **„Import”** w „Budżecie” (między Transakcje a Ustawienia) z kreatorem i listą paczek. Opcja **„Zamień kwoty ujemne na dodatnie”** (domyślnie wyłączona) dla arkuszy, w których wydatki mają znak minus; zero zawsze jest błędem. Duplikaty domyślnie pomijane. Cofnięcie paczki wymaga potwierdzenia w miejscu, z ostrzeżeniem, że usuwa też transakcje zmienione ręcznie | zatwierdzona (2026-12-24) |
 | D25 | Wygląd w stylu Apple (T22, tylko `styles.css`): paleta neutralna `#f5f5f7`/`#1d1d1f`, font systemowy z trackingiem zależnym od rozmiaru, karty bez ramek z miękkim cieniem, przyciski-pigułki ze skalowaniem 0,97 przy naciśnięciu, przyklejona półprzezroczysta nawigacja główna, zakładki Budżetu jako przełącznik segmentowy, kafelki KPI; obsługa `prefers-reduced-motion`, `prefers-reduced-transparency`, `prefers-contrast: more`. Bez trybu ciemnego (osobna decyzja). | zatwierdzona (2026-12-24) |
 | D26 | Motyw ciemny (T23): przełącznik jasny/ciemny w nagłówku; bez zapisanego wyboru motyw z `prefers-color-scheme`. Wybór w `localStorage` (`capital-theme`): to ustawienie urządzenia, nie dane, więc nie trafia do IndexedDB ani do kopii JSON; skrypt inline w `index.html` ustawia `data-theme` przed malowaniem. Tokeny kolorów w `:root`, wartości ciemne pod `:root[data-theme='dark']`; wykresy budżetu przez `var(--chart-N)` z ciemnymi stopniami palety. Nagłówek jako jeden pasek: logo, nazwa, nawigacja, przełącznik. | zatwierdzona (2026-12-24) |
+| D27 | Ergonomia mobilna (T24), do 600 px: nawigacja główna w jednym wierszu ze skrótami etykiet, przyklejona bez wiersza z logo; zakładki Budżetu w jednym przewijanym wierszu (zastępuje kryterium T22); plan jako jedna tabela z grupami zamiast czterech (zmienia układ z D18, zapis komórek bez zmian); podsumowania jako karta z wierszami; akcje w listach jako własne ikonki SVG z `aria-label` i `title`, na każdej szerokości | zatwierdzona (2026-12-24) |
+| D28 | Usuwanie (T25): kategorię, pozycję i klasę można usunąć na stałe tylko bez historii (transakcji, wycen, pozycji w klasie, powiązań); wpisy planu kategorii usuwane razem z nią; element z historią można tylko zarchiwizować. Zawsze potwierdzenie w miejscu, bez „Cofnij”. Uzupełnia D0b i D16; schemat bez zmian | zatwierdzona (2026-12-24) |
