@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · czeka na akceptację Człowieka (razem z decyzją D21 w [`PLAN.md`](../../PLAN.md) §8) · plan zostanie dopisany po akceptacji
+`approved` · zaakceptowane przez Człowieka 2026-12-24 (razem z D21) · plan: [`T17-budget-dashboard.plan.md`](T17-budget-dashboard.plan.md)
 
 ## Cel
 
@@ -10,7 +10,7 @@ Użytkownik otwiera „Budżet” i od razu widzi pulpit wybranego okresu (miesi
 
 ## Kontekst
 
-- [`PLAN.md`](../../PLAN.md): §5 „Budget Dashboard” i „Calculations”, reguły 6–10; §8 D15, D17, D18, D19, **D21 (proponowana w tym PR)**.
+- [`PLAN.md`](../../PLAN.md): §5 „Budget Dashboard” i „Calculations”, reguły 6–10; §8 D15, D17, D18, D19, **D21**.
 - Na `main`:
   - `src/domain/budget/` (`categoryPerformance`, `periodTotals`, `savingsRateBp`, `periodDays`, `topCategories`, `sortByPerformance`, `ratioBp`), `shared/percent.ts` (`formatShareBp`);
   - `src/app/` (`useBudgetCategories`, `usePlanEntries(year)`, `useTransactions`, `useBudgetSettings`, `useToday`);
@@ -51,7 +51,7 @@ export interface BudgetDashboard {
   sections: DashboardSection[];    // income, expense, savings (zawsze 3, także puste)
   charts: { kind: BudgetKind; slices: DashboardSlice[] }[]; // topCategories(rows, kind), 5 + „Pozostałe”
 }
-export const SLICE_COLORS: readonly string[];   // 5 kolorów, kontrast ≥ 3:1 do tła karty
+export const SLICE_COLORS: readonly string[];   // 5 kolorów, przechodzą walidator palety (CVD, jasność); kontrast < 3:1 równoważy legenda i tabele
 export const OTHER_COLOR: string;
 export function buildBudgetDashboard(input: {
   categories: readonly BudgetCategory[];   // z archiwalnymi
