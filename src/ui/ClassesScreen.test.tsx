@@ -334,6 +334,7 @@ describe('ClassesScreen', () => {
     await within(stocks).findByText('Pozycja A');
 
     await user.click(screen.getByRole('button', { name: texts.navBudget }));
+    await user.click(await screen.findByRole('button', { name: budgetTexts.tabCategories }));
     const savings = await screen.findByRole('region', { name: budgetTexts.kindTitles.savings });
     const link = async (category: string, target: string) => {
       await user.type(within(savings).getByLabelText(budgetTexts.newCategoryLabel), category);

@@ -33,6 +33,7 @@ describe('BudgetScreen (via App)', () => {
     await screen.findByRole('heading', { level: 2, name: texts.dashboardTitle });
     await user.click(screen.getByRole('button', { name: texts.navBudget }));
     await screen.findByRole('heading', { level: 2, name: budgetTexts.title });
+    await user.click(screen.getByRole('button', { name: budgetTexts.tabCategories }));
     return { user, dbName, view };
   }
 
@@ -60,6 +61,33 @@ describe('BudgetScreen (via App)', () => {
     );
   }
 
+  it('opens Pulpit by default and lists the tabs in order', async () => {
+    const user = userEvent.setup();
+    const dbName = `capital-test-${crypto.randomUUID()}`;
+    createdDbs.push(dbName);
+    render(<App dbName={dbName} />);
+    await screen.findByRole('heading', { level: 2, name: texts.dashboardTitle });
+    await user.click(screen.getByRole('button', { name: texts.navBudget }));
+
+    const tabs = await screen.findByRole('group', { name: budgetTexts.tabsLabel });
+    expect(within(tabs).getByRole('button', { name: budgetTexts.tabDashboard })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(
+      screen
+        .getAllByRole('button', { pressed: undefined })
+        .filter((b) => b.hasAttribute('aria-pressed'))
+        .map((b) => b.textContent),
+    ).toEqual([
+      budgetTexts.tabDashboard,
+      budgetTexts.tabCategories,
+      budgetTexts.tabPlan,
+      budgetTexts.tabTransactions,
+      budgetTexts.tabSettings,
+    ]);
+  });
+
   it('shows the Budżet heading, the active Kategorie tab and three empty sections', async () => {
     await renderBudget();
 
@@ -77,6 +105,7 @@ describe('BudgetScreen (via App)', () => {
         .filter((b) => b.hasAttribute('aria-pressed'))
         .map((b) => b.textContent),
     ).toEqual([
+      budgetTexts.tabDashboard,
       budgetTexts.tabCategories,
       budgetTexts.tabPlan,
       budgetTexts.tabTransactions,
@@ -251,6 +280,7 @@ describe('BudgetScreen (via App)', () => {
       await user.click(within(section).getByRole('button', { name: texts.addHoldingButton }));
       await within(section).findByText(name);
       await user.click(screen.getByRole('button', { name: texts.navBudget }));
+      await user.click(await screen.findByRole('button', { name: budgetTexts.tabCategories }));
       await screen.findAllByRole('heading', { level: 3 });
     }
 
