@@ -115,10 +115,31 @@ export {
 export {
   MAX_IMPORT_BYTES,
   MAX_IMPORT_ROWS,
+  type CategoryResolution,
+  type ColumnMapping,
+  type ImportCategoryKey,
+  type ImportField,
+  type ImportIssueCode,
   type ImportParseError,
+  type ImportRowIssue,
+  type ImportTransactionDraft,
   type RawCell,
   type RawSheet,
   type RawWorkbook,
+  type TransactionImportReport,
 } from './import/types';
 export { importSourceOf, trimRows } from './import/rows';
 export { parseCsv } from './import/csv';
+export {
+  parseImportAmount,
+  parseImportDate,
+  parseImportKind,
+  type ImportAmountError,
+} from './import/cells';
+export { guessColumnMapping, isMappingComplete, REQUIRED_IMPORT_FIELDS } from './import/mapping';
+export {
+  categoryKeyId,
+  normalizeCategoryName,
+  suggestCategoryResolutions,
+} from './import/categories';
+export { buildTransactionImport, type TransactionImportInput } from './import/transactions';

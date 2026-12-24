@@ -17,15 +17,17 @@ describe('parseCsv', () => {
     ]);
   });
 
-  it('skips a UTF-8 BOM and blank lines', () => {
-    expect(parseCsv('\uFEFFWpływ A;Oszczędność C\n\n;\nx;y\n')).toEqual([
+  it('skips a UTF-8 BOM and keeps inner blank lines so row numbers match the file', () => {
+    expect(parseCsv('\uFEFFWpływ A;Oszczędność C\n\n;\nx;y\n\n;\n')).toEqual([
       ['Wpływ A', 'Oszczędność C'],
+      [null],
+      [null, null],
       ['x', 'y'],
     ]);
   });
 
   it('detects the separator from the first non-empty line', () => {
-    expect(parseCsv('\r\n\r\na;b;c,d\n')).toEqual([['a', 'b', 'c,d']]);
+    expect(parseCsv('\r\n\r\na;b;c,d\n')).toEqual([[null], [null], ['a', 'b', 'c,d']]);
     expect(parseCsv('\r\n;\r\n')).toEqual([]);
   });
 
