@@ -267,6 +267,30 @@ export function CapitalProvider({
         await rawService.deleteTransaction(id);
         bump();
       },
+      getBudgetCategoryUsage: (id) => rawService.getBudgetCategoryUsage(id),
+      getHoldingUsage: (id) => rawService.getHoldingUsage(id),
+      getAssetClassUsage: (id) => rawService.getAssetClassUsage(id),
+      async deleteBudgetCategory(id) {
+        const result = await rawService.deleteBudgetCategory(id);
+        if (result.status === 'deleted') {
+          bump();
+        }
+        return result;
+      },
+      async deleteHolding(id) {
+        const result = await rawService.deleteHolding(id);
+        if (result.status === 'deleted') {
+          bump();
+        }
+        return result;
+      },
+      async deleteAssetClass(id) {
+        const result = await rawService.deleteAssetClass(id);
+        if (result.status === 'deleted') {
+          bump();
+        }
+        return result;
+      },
       exportBackup: () => rawService.exportBackup(),
       previewImport: (text) => rawService.previewImport(text),
       async importBackup(file) {

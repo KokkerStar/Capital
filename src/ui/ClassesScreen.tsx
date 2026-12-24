@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type JSX } from 'react';
+import { useId, useMemo, useRef, useState, type JSX } from 'react';
 import {
   capitalContributions,
   err,
@@ -21,7 +21,9 @@ import {
 import { ArchivedSection } from './ArchivedSection';
 import { AssetClassForm } from './AssetClassForm';
 import { AssetClassItem } from './AssetClassItem';
+import { assetClassDeletion, holdingDeletion } from './deletionTargets';
 import { texts } from './texts';
+import { useDeletion } from './useDeletion';
 
 export function ClassesScreen(): JSX.Element {
   const service = useCapitalService();
@@ -34,6 +36,8 @@ export function ClassesScreen(): JSX.Element {
   const [showArchived, setShowArchived] = useState(false);
   const [createClassFailed, setCreateClassFailed] = useState(false);
   const showArchivedId = useId();
+  const deletion = useDeletion();
+  const listRef = useRef<HTMLDivElement>(null);
 
   const {
     activeClasses,
@@ -131,11 +135,17 @@ export function ClassesScreen(): JSX.Element {
         ) : null}
       </div>
 
-      {activeClasses.length === 0 ? (
-        <p className="empty-hint">{texts.emptyActiveClasses}</p>
-      ) : (
-        <div className="classes-list">
-          {activeClasses.map((assetClass) => (
+      <div
+        ref={listRef}
+        className="classes-list"
+        role="group"
+        aria-label={texts.classesSectionTitle}
+        tabIndex={-1}
+      >
+        {activeClasses.length === 0 ? (
+          <p className="empty-hint">{texts.emptyActiveClasses}</p>
+        ) : (
+          activeClasses.map((assetClass) => (
             <AssetClassItem
               key={assetClass.id}
               assetClass={assetClass}
@@ -152,10 +162,14 @@ export function ClassesScreen(): JSX.Element {
               onArchiveHolding={async (id) => {
                 await service.setHoldingArchived(id, true);
               }}
+              deletion={deletion}
+              deletionTarget={assetClassDeletion(service, assetClass)}
+              onRemoved={() => listRef.current?.focus({ preventScroll: true })}
+              holdingDeletionTarget={(holding) => holdingDeletion(service, holding)}
             />
-          ))}
-        </div>
-      )}
+          ))
+        )}
+      </div>
 
       <div className="archived-toggle">
         <label htmlFor={showArchivedId} className="checkbox-label">
@@ -180,6 +194,9 @@ export function ClassesScreen(): JSX.Element {
           onRestoreHolding={async (id) => {
             await service.setHoldingArchived(id, false);
           }}
+          deletion={deletion}
+          classDeletionTarget={(assetClass) => assetClassDeletion(service, assetClass)}
+          holdingDeletionTarget={(holding) => holdingDeletion(service, holding)}
         />
       ) : null}
     </div>

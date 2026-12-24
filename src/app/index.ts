@@ -19,9 +19,13 @@ export {
 export {
   NotFoundError,
   type AppDeps,
+  type AssetClassUsage,
   type BudgetCommandResult,
   type CapitalService,
+  type CategoryUsage,
   type CommandResult,
+  type DeletionResult,
+  type HoldingUsage,
   type ImportPreview,
   type TransactionImportCommit,
   type TransactionImportError,

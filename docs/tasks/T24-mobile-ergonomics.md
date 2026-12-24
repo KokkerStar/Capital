@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-24 · plan: [`T24-mobile-ergonomics.plan.md`](T24-mobile-ergonomics.plan.md).
+`done` · zaakceptowane przez Człowieka 2026-12-24 · PR #50 zmergowany 2026-12-24 · plan: [`T24-mobile-ergonomics.plan.md`](T24-mobile-ergonomics.plan.md).
 
 ## Cel
 

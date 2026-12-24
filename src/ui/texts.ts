@@ -99,6 +99,7 @@ export const texts = {
   cancelButton: 'Anuluj',
   deleteButton: 'Usuń',
   confirmDeleteButton: 'Potwierdź usunięcie',
+  closeButton: 'Zamknij',
 
   showArchivedLabel: 'Pokaż zarchiwizowane',
   archivedSectionTitle: 'Zarchiwizowane',
@@ -155,6 +156,7 @@ const ACTION_LABELS = {
   edit: texts.editButton,
   archive: texts.archiveButton,
   restore: texts.restoreButton,
+  delete: texts.deleteButton,
 } as const;
 
 const KIND_LABELS = {
@@ -163,7 +165,7 @@ const KIND_LABELS = {
 } as const;
 
 export function itemLabel(
-  action: 'edit' | 'archive' | 'restore',
+  action: 'edit' | 'archive' | 'restore' | 'delete',
   kind: 'class' | 'holding',
   name: string,
 ): string {
@@ -407,7 +409,7 @@ export function budgetValidationMessage(code: BudgetValidationCode): string {
 }
 
 export function budgetActionLabel(
-  action: 'rename' | 'up' | 'down' | 'archive' | 'restore',
+  action: 'rename' | 'up' | 'down' | 'archive' | 'restore' | 'delete',
   name: string,
 ): string {
   const labels = {
@@ -416,12 +418,52 @@ export function budgetActionLabel(
     down: budgetTexts.moveDownButton,
     archive: texts.archiveButton,
     restore: texts.restoreButton,
+    delete: texts.deleteButton,
   } as const;
   return `${labels[action]}: ${name}`;
 }
 
 export function planCellLabel(categoryName: string, monthIndex: number, year: number): string {
   return `${categoryName}, ${budgetTexts.monthLong[monthIndex] ?? ''} ${year}`;
+}
+
+const TRANSACTION_ACC = { one: 'transakcję', few: 'transakcje', many: 'transakcji' } as const;
+const VALUATION_ACC = { one: 'wycenę', few: 'wyceny', many: 'wycen' } as const;
+const HOLDING_ACC = { one: 'pozycję', few: 'pozycje', many: 'pozycji' } as const;
+const LINKED_CATEGORY_FORMS = {
+  one: 'kategorią oszczędności',
+  few: 'kategoriami oszczędności',
+  many: 'kategoriami oszczędności',
+} as const;
+
+export function deleteQuestion(name: string, planEntries = 0): string {
+  const plan = planEntries > 0 ? ` Usunie też ${pluralPl(planEntries, PLAN_ENTRY_FORMS)}.` : '';
+  return `Usunąć „${name}”? Tej operacji nie można cofnąć.${plan}`;
+}
+
+function inUseText(history: string | null, linkedCategories: number): string {
+  const link =
+    linkedCategories > 0
+      ? `jest powiązana z ${pluralPl(linkedCategories, LINKED_CATEGORY_FORMS)}`
+      : null;
+  const reasons = [history, link].filter((reason) => reason !== null).join(' i ');
+  return `${reasons.charAt(0).toUpperCase()}${reasons.slice(1)}, więc nie można jej usunąć bez utraty historii.`;
+}
+
+export function categoryInUseText(transactions: number): string {
+  return inUseText(`ma ${pluralPl(transactions, TRANSACTION_ACC)}`, 0);
+}
+
+export function holdingInUseText(usage: { valuations: number; linkedCategories: number }): string {
+  const history = usage.valuations > 0 ? `ma ${pluralPl(usage.valuations, VALUATION_ACC)}` : null;
+  return inUseText(history, usage.linkedCategories);
+}
+
+/** Pozycje liczone razem z archiwalnymi, więc klasa może wyglądać na pustą. */
+export function assetClassInUseText(usage: { holdings: number; linkedCategories: number }): string {
+  const history =
+    usage.holdings > 0 ? `ma ${pluralPl(usage.holdings, HOLDING_ACC)} (razem z archiwum)` : null;
+  return inUseText(history, usage.linkedCategories);
 }
 
 export function planTitle(year: number): string {

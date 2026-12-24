@@ -1186,6 +1186,36 @@ describe('capitalService', () => {
       expect(archived.ok && archived.value.linkedHoldingId).toBe(holding.id);
     });
   });
+
+  describe('deletions (T25)', () => {
+    it('allows reusing the name of a deleted category and keeps moving the rest', async () => {
+      const ids: string[] = [];
+      for (const name of ['A', 'B', 'C']) {
+        const created = await service.createBudgetCategory({ kind: 'expense', name });
+        if (!created.ok) throw new Error('setup');
+        ids.push(created.value.id);
+      }
+      expect((await service.deleteBudgetCategory(ids[1]!)).status).toBe('deleted');
+      await service.moveBudgetCategory(ids[2]!, 'up');
+      expect((await service.listBudgetCategories()).map((c) => c.name)).toEqual(['C', 'A']);
+      expect((await service.createBudgetCategory({ kind: 'expense', name: 'B' })).ok).toBe(true);
+    });
+
+    it('exports a valid backup after deletions and does not re-seed classes', async () => {
+      const category = await service.createBudgetCategory({ kind: 'expense', name: 'A' });
+      if (!category.ok) throw new Error('setup');
+      await service.setPlanAmount(category.value.id, '2026-12', 100);
+      await service.deleteBudgetCategory(category.value.id);
+      for (const item of await service.listAssetClasses()) {
+        expect((await service.deleteAssetClass(item.id)).status).toBe('deleted');
+      }
+      expect(await ensureSeeded(db, deps)).toBe(false);
+      expect(await service.listAssetClasses()).toEqual([]);
+
+      const { json } = await service.exportBackup();
+      expect((await service.previewImport(json)).ok).toBe(true);
+    });
+  });
 });
 
 describe('capitalService — transaction import (T20)', () => {

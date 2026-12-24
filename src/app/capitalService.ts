@@ -47,6 +47,12 @@ import {
   type ValuationInput,
 } from '../domain';
 import {
+  deleteAssetClass,
+  deleteBudgetCategory,
+  deleteHolding,
+  getAssetClassUsage,
+  getCategoryUsage,
+  getHoldingUsage,
   deletePlanEntry,
   deleteTransaction,
   deleteValuation,
@@ -77,7 +83,13 @@ import {
   listImportBatches,
   type CapitalDatabase,
   type ImportBatchDeletion,
+  type AssetClassUsage,
+  type CategoryUsage,
+  type DeletionResult,
+  type HoldingUsage,
 } from '../storage';
+
+export type { AssetClassUsage, CategoryUsage, DeletionResult, HoldingUsage };
 
 export interface AppDeps {
   now: () => string;
@@ -161,6 +173,14 @@ export interface CapitalService {
   addTransaction(input: TransactionDraft): Promise<BudgetCommandResult<Transaction>>;
   updateTransaction(id: string, input: TransactionDraft): Promise<BudgetCommandResult<Transaction>>;
   deleteTransaction(id: string): Promise<void>;
+
+  /** Trwałe usuwanie tylko elementów bez historii (D28). */
+  getBudgetCategoryUsage(id: string): Promise<CategoryUsage>;
+  getHoldingUsage(id: string): Promise<HoldingUsage>;
+  getAssetClassUsage(id: string): Promise<AssetClassUsage>;
+  deleteBudgetCategory(id: string): Promise<DeletionResult<CategoryUsage>>;
+  deleteHolding(id: string): Promise<DeletionResult<HoldingUsage>>;
+  deleteAssetClass(id: string): Promise<DeletionResult<AssetClassUsage>>;
 
   exportBackup(): Promise<{ fileName: string; json: string }>;
   previewImport(text: string): Promise<Result<ImportPreview, BackupIssue[]>>;
@@ -768,6 +788,13 @@ export function createCapitalService(db: CapitalDatabase, deps?: Partial<AppDeps
       }
       await deleteTransaction(db, id);
     },
+
+    getBudgetCategoryUsage: (id) => getCategoryUsage(db, id),
+    getHoldingUsage: (id) => getHoldingUsage(db, id),
+    getAssetClassUsage: (id) => getAssetClassUsage(db, id),
+    deleteBudgetCategory: (id) => deleteBudgetCategory(db, id),
+    deleteHolding: (id) => deleteHolding(db, id),
+    deleteAssetClass: (id) => deleteAssetClass(db, id),
 
     async exportBackup() {
       const data = await exportAll(db);

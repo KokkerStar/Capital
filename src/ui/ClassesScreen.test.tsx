@@ -4,7 +4,15 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CapitalService } from '../app';
 import { App } from './App';
-import { budgetTexts, texts } from './texts';
+import {
+  assetClassInUseText,
+  budgetTexts,
+  deleteQuestion,
+  holdingInUseText,
+  holdingValuationsLabel,
+  itemLabel,
+  texts,
+} from './texts';
 
 const { serviceOverrides, listValuationsSpy } = vi.hoisted(() => ({
   serviceOverrides: {
@@ -377,5 +385,73 @@ describe('ClassesScreen', () => {
     expect(norm(within(bonds).getByText(/Wpłaty z budżetu:/))).toBe('Wpłaty z budżetu: 300,00 zł');
     const cash = screen.getByRole('region', { name: 'Gotówka' });
     expect(within(cash).queryByText(/Wpłaty z budżetu:/)).toBeNull();
+  });
+
+  describe('deletion (T25)', () => {
+    async function open(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+      await renderClassesView(user, nextDbName());
+      await screen.findByRole('heading', { level: 3, name: 'Akcje' });
+      return screen.getByRole('region', { name: 'Akcje' });
+    }
+
+    async function addHolding(
+      user: ReturnType<typeof userEvent.setup>,
+      section: HTMLElement,
+      name: string,
+    ): Promise<void> {
+      await user.type(within(section).getByLabelText(texts.holdingNameLabel), name);
+      await user.click(within(section).getByRole('button', { name: texts.addHoldingButton }));
+      await within(section).findByText(name);
+    }
+
+    const trash = (kind: 'class' | 'holding', name: string) =>
+      screen.getByRole('button', { name: itemLabel('delete', kind, name) });
+
+    it('deletes a holding without history and focuses the class heading', async () => {
+      const user = userEvent.setup();
+      const section = await open(user);
+      await addHolding(user, section, 'Pozycja A');
+      await user.click(trash('holding', 'Pozycja A'));
+      await screen.findByText(deleteQuestion('Pozycja A'));
+      await user.click(screen.getByRole('button', { name: texts.confirmDeleteButton }));
+      await waitFor(() => expect(within(section).queryByText('Pozycja A')).toBeNull());
+      expect(within(section).getByRole('heading', { name: 'Akcje' })).toHaveFocus();
+    });
+
+    it('offers archiving for a holding with a valuation', async () => {
+      const user = userEvent.setup();
+      const section = await open(user);
+      await addHolding(user, section, 'Pozycja A');
+      await user.click(
+        within(section).getByRole('button', { name: holdingValuationsLabel('Pozycja A') }),
+      );
+      await user.type(await within(section).findByLabelText(texts.valuationAmountLabel), '100');
+      await user.click(within(section).getByRole('button', { name: texts.saveValuationButton }));
+      await within(section).findByRole('button', { name: /^Usuń wycenę/ });
+
+      await user.click(trash('holding', 'Pozycja A'));
+      await screen.findByText(holdingInUseText({ valuations: 1, linkedCategories: 0 }));
+      await user.click(screen.getByRole('button', { name: texts.archiveButton }));
+      await waitFor(() => expect(within(section).queryByText('Pozycja A')).toBeNull());
+
+      await user.click(screen.getByLabelText(texts.showArchivedLabel));
+      expect(await screen.findByText('Pozycja A')).toBeInTheDocument();
+    });
+
+    it('deletes an empty class and blocks one that has holdings', async () => {
+      const user = userEvent.setup();
+      const section = await open(user);
+      await addHolding(user, section, 'Pozycja A');
+
+      await user.click(trash('class', 'Akcje'));
+      await screen.findByText(assetClassInUseText({ holdings: 1, linkedCategories: 0 }));
+      expect(screen.queryByRole('button', { name: texts.confirmDeleteButton })).toBeNull();
+
+      await user.click(trash('class', 'Krypto'));
+      await screen.findByText(deleteQuestion('Krypto'));
+      await user.click(screen.getByRole('button', { name: texts.confirmDeleteButton }));
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Krypto' })).toBeNull());
+      expect(screen.getByRole('group', { name: texts.classesSectionTitle })).toHaveFocus();
+    });
   });
 });

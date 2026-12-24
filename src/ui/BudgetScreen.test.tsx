@@ -3,7 +3,15 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from './App';
-import { budgetActionLabel, budgetTexts, importTexts, texts } from './texts';
+import {
+  budgetActionLabel,
+  budgetTexts,
+  categoryInUseText,
+  deleteQuestion,
+  importTexts,
+  planCellLabel,
+  texts,
+} from './texts';
 
 function deleteDb(name: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -291,6 +299,120 @@ describe('BudgetScreen (via App)', () => {
     expect(await screen.findByLabelText(budgetTexts.startYearLabel)).toHaveValue(
       new Date().getFullYear(),
     );
+  });
+
+  describe('deletion (T25)', () => {
+    const trash = (name: string) =>
+      screen.getByRole('button', { name: budgetActionLabel('delete', name) });
+
+    async function addExpense(user: ReturnType<typeof userEvent.setup>, name: string) {
+      await screen.findAllByRole('heading', { level: 3 });
+      await addCategory(user, 'expense', name);
+      await within(kindSection('expense')).findByText(name);
+    }
+
+    async function setPlan(user: ReturnType<typeof userEvent.setup>, name: string) {
+      await user.click(screen.getByRole('button', { name: budgetTexts.tabPlan }));
+      const cell = planCellLabel(name, 0, new Date().getFullYear());
+      await user.type(await screen.findByLabelText(cell), '100{Enter}');
+      await screen.findAllByText(/^100,00/);
+      await user.click(screen.getByRole('button', { name: budgetTexts.tabCategories }));
+      await screen.findAllByRole('heading', { level: 3 });
+    }
+
+    async function addTransaction(user: ReturnType<typeof userEvent.setup>, name: string) {
+      await user.click(screen.getByRole('button', { name: budgetTexts.tabTransactions }));
+      await user.click(await screen.findByRole('button', { name: budgetTexts.txAdd }));
+      await user.selectOptions(
+        within(screen.getByRole('group', { name: budgetTexts.txFormAddLegend })).getByLabelText(
+          budgetTexts.txCategoryLabel,
+        ),
+        name,
+      );
+      await user.type(screen.getByLabelText(budgetTexts.txAmountLabel), '10');
+      await user.click(screen.getByRole('button', { name: texts.saveButton }));
+      await screen.findByRole('list', { name: budgetTexts.txListLabel });
+      await user.click(screen.getByRole('button', { name: budgetTexts.tabCategories }));
+      await screen.findAllByRole('heading', { level: 3 });
+    }
+
+    it('deletes after confirmation and focuses the group heading', async () => {
+      const { user } = await renderBudget();
+      await addExpense(user, 'Wydatek B');
+      await user.click(trash('Wydatek B'));
+
+      expect(await screen.findByText(deleteQuestion('Wydatek B'))).toBeInTheDocument();
+      await user.dblClick(screen.getByRole('button', { name: texts.confirmDeleteButton }));
+      await expect.poll(() => namesIn('expense')).toEqual([]);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(within(kindSection('expense')).getByRole('heading', { level: 3 })).toHaveFocus();
+    });
+
+    it('keeps the row on Anuluj and Escape and returns focus to the bin', async () => {
+      const { user } = await renderBudget();
+      await addExpense(user, 'Wydatek B');
+
+      await user.click(trash('Wydatek B'));
+      const cancel = await screen.findByRole('button', { name: texts.cancelButton });
+      expect(cancel).toHaveFocus();
+      await user.click(cancel);
+      expect(trash('Wydatek B')).toHaveFocus();
+
+      await user.click(trash('Wydatek B'));
+      await screen.findByRole('button', { name: texts.cancelButton });
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('button', { name: texts.confirmDeleteButton })).toBeNull();
+      expect(trash('Wydatek B')).toHaveFocus();
+      expect(namesIn('expense')).toEqual(['Wydatek B']);
+    });
+
+    it('shows one panel at a time', async () => {
+      const { user } = await renderBudget();
+      await addExpense(user, 'Wydatek B');
+      await addExpense(user, 'Wydatek C');
+      await user.click(trash('Wydatek B'));
+      await screen.findByText(deleteQuestion('Wydatek B'));
+      await user.click(trash('Wydatek C'));
+      await screen.findByText(deleteQuestion('Wydatek C'));
+      expect(screen.queryByText(deleteQuestion('Wydatek B'))).toBeNull();
+    });
+
+    it('mentions plan entries that will be deleted too', async () => {
+      const { user } = await renderBudget();
+      await addExpense(user, 'Wydatek B');
+      await setPlan(user, 'Wydatek B');
+      await user.click(trash('Wydatek B'));
+      expect(await screen.findByText(/Usunie też 1 wpis planu\./)).toBeInTheDocument();
+    });
+
+    it('explains why a category with transactions stays and archives it instead', async () => {
+      const { user } = await renderBudget();
+      await addExpense(user, 'Wydatek B');
+      await addTransaction(user, 'Wydatek B');
+
+      await user.click(trash('Wydatek B'));
+      expect(await screen.findByText(categoryInUseText(1))).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: texts.confirmDeleteButton })).toBeNull();
+      await user.click(screen.getByRole('button', { name: texts.archiveButton }));
+
+      await user.click(await screen.findByText(`${budgetTexts.archivedTitle} (1)`));
+      await user.click(trash('Wydatek B'));
+      expect(await screen.findByRole('button', { name: texts.closeButton })).toHaveFocus();
+      expect(screen.queryByRole('button', { name: texts.archiveButton })).toBeNull();
+    });
+
+    it('deletes an unused category from the archive', async () => {
+      const { user } = await renderBudget();
+      await addExpense(user, 'Wydatek B');
+      await user.click(
+        screen.getByRole('button', { name: budgetActionLabel('archive', 'Wydatek B') }),
+      );
+      await user.click(await screen.findByText(`${budgetTexts.archivedTitle} (1)`));
+      await user.click(trash('Wydatek B'));
+      await user.click(await screen.findByRole('button', { name: texts.confirmDeleteButton }));
+      await expect.poll(() => screen.queryByText('Wydatek B', { exact: false })).toBeNull();
+      expect(within(kindSection('expense')).getByRole('heading', { level: 3 })).toHaveFocus();
+    });
   });
 
   describe('capital link (T16)', () => {

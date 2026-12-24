@@ -2245,6 +2245,52 @@ h3 {
   white-space: pre;
 }
 
+/* Usuwanie z potwierdzeniem w miejscu (T25, D28) */
+.delete-panel {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.75rem;
+  font-size: 0.875rem;
+  background: var(--danger-bg);
+  border-radius: var(--radius-sm);
+}
+
+.delete-panel p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.delete-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.delete-panel-actions .btn {
+  height: 2.5rem;
+}
+
+.class-card-header,
+.archived-item {
+  flex-wrap: wrap;
+}
+
+.class-card-header .class-title-group,
+.archived-item > :first-child {
+  flex: 1 1 5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.classes-list:focus,
+.budget-kind h3:focus,
+.class-title-group h3:focus,
+.archived-title:focus {
+  outline: none;
+}
+
 @media (max-width: 600px) {
   .app {
     --brand-row: 2.75rem;

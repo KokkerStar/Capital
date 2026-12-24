@@ -8,6 +8,7 @@ import {
   type Valuation,
 } from '../domain';
 import type { CommandResult } from '../app';
+import { DeletionSlot } from './DeletePanel';
 import { HoldingForm } from './HoldingForm';
 import { IconButton } from './IconButton';
 import {
@@ -17,6 +18,7 @@ import {
   texts,
   valuationDateText,
 } from './texts';
+import type { Deletion, DeletionTarget } from './useDeletion';
 import { ValuationsPanel } from './ValuationsPanel';
 
 interface HoldingItemProps {
@@ -29,6 +31,9 @@ interface HoldingItemProps {
     input: { assetClassId: string; name: string; note?: string },
   ) => Promise<CommandResult<Holding>>;
   onArchive: (id: string) => Promise<void>;
+  deletion: Deletion;
+  deletionTarget: DeletionTarget;
+  onRemoved: () => void;
 }
 
 export function HoldingItem({
@@ -37,6 +42,9 @@ export function HoldingItem({
   contributionMinor,
   onUpdate,
   onArchive,
+  deletion,
+  deletionTarget,
+  onRemoved,
 }: HoldingItemProps): JSX.Element {
   const [isEditing, setIsEditing] = useState(false);
   const [isValuationsOpen, setIsValuationsOpen] = useState(false);
@@ -158,7 +166,20 @@ export function HoldingItem({
                 void handleArchive();
               }}
             />
+            <IconButton
+              icon="delete"
+              danger
+              title={texts.deleteButton}
+              label={itemLabel('delete', 'holding', holding.name)}
+              onClick={(event) => void deletion.start(deletionTarget, event.currentTarget)}
+            />
           </div>
+          <DeletionSlot
+            deletion={deletion}
+            target={deletionTarget}
+            onRemoved={onRemoved}
+            onArchive={() => onArchive(holding.id)}
+          />
         </div>
       )}
       {commandFailed ? (

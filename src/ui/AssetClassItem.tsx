@@ -10,10 +10,12 @@ import {
 } from '../domain';
 import type { CommandResult } from '../app';
 import { AssetClassForm } from './AssetClassForm';
+import { DeletionSlot } from './DeletePanel';
 import { HoldingForm } from './HoldingForm';
 import { HoldingItem } from './HoldingItem';
 import { IconButton } from './IconButton';
 import { contributionsText, itemLabel, texts } from './texts';
+import type { Deletion, DeletionTarget } from './useDeletion';
 
 interface AssetClassItemProps {
   assetClass: AssetClass;
@@ -34,6 +36,10 @@ interface AssetClassItemProps {
     input: { assetClassId: string; name: string; note?: string },
   ) => Promise<CommandResult<Holding>>;
   onArchiveHolding: (id: string) => Promise<void>;
+  deletion: Deletion;
+  deletionTarget: DeletionTarget;
+  onRemoved: () => void;
+  holdingDeletionTarget: (holding: Holding) => DeletionTarget;
 }
 
 export function AssetClassItem({
@@ -47,10 +53,15 @@ export function AssetClassItem({
   onCreateHolding,
   onUpdateHolding,
   onArchiveHolding,
+  deletion,
+  deletionTarget,
+  onRemoved,
+  holdingDeletionTarget,
 }: AssetClassItemProps): JSX.Element {
   const [isEditing, setIsEditing] = useState(false);
   const [commandFailed, setCommandFailed] = useState(false);
   const headingId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const shouldFocusEditRef = useRef(false);
 
@@ -132,7 +143,9 @@ export function AssetClassItem({
               style={{ backgroundColor: assetClass.color }}
               aria-hidden="true"
             />
-            <h3 id={headingId}>{assetClass.name}</h3>
+            <h3 id={headingId} ref={headingRef} tabIndex={-1}>
+              {assetClass.name}
+            </h3>
           </div>
           <div className="action-group">
             <IconButton
@@ -153,7 +166,20 @@ export function AssetClassItem({
                 void handleArchive();
               }}
             />
+            <IconButton
+              icon="delete"
+              danger
+              title={texts.deleteButton}
+              label={itemLabel('delete', 'class', assetClass.name)}
+              onClick={(event) => void deletion.start(deletionTarget, event.currentTarget)}
+            />
           </div>
+          <DeletionSlot
+            deletion={deletion}
+            target={deletionTarget}
+            onRemoved={onRemoved}
+            onArchive={() => onArchiveClass(assetClass.id)}
+          />
         </div>
       )}
 
@@ -181,6 +207,9 @@ export function AssetClassItem({
                 contributionMinor={contributionsByHolding?.get(holding.id)}
                 onUpdate={onUpdateHolding}
                 onArchive={onArchiveHolding}
+                deletion={deletion}
+                deletionTarget={holdingDeletionTarget(holding)}
+                onRemoved={() => headingRef.current?.focus()}
               />
             ))}
           </ul>
