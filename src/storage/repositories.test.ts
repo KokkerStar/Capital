@@ -5,12 +5,26 @@ import {
   DEFAULT_LOCALE,
   type AppSettings,
   type AssetClass,
+  type BudgetCategory,
+  type BudgetPlanEntry,
   type Holding,
+  type Transaction,
   type Valuation,
 } from '../domain';
 import type { CapitalDatabase } from './db';
 import {
+  deletePlanEntry,
+  deleteTransaction,
   deleteValuation,
+  getBudgetCategory,
+  getPlanEntry,
+  getTransaction,
+  listBudgetCategories,
+  listPlanEntries,
+  listTransactions,
+  putBudgetCategory,
+  putPlanEntry,
+  putTransaction,
   getAssetClass,
   getHolding,
   getSettings,
@@ -271,5 +285,184 @@ describe('storage/repositories', () => {
 
     expect(loadedValuation).toEqual(valuation);
     expect(Object.keys(loadedValuation ?? {}).sort()).toEqual(Object.keys(valuation).sort());
+  });
+});
+
+// --- Budżet (T12) ---
+
+function makeCategory(overrides: Partial<BudgetCategory> = {}): BudgetCategory {
+  return {
+    id: 'bcat-1',
+    kind: 'expense',
+    name: 'Wydatek A',
+    order: 0,
+    archived: false,
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides,
+  };
+}
+
+function makePlanEntry(overrides: Partial<BudgetPlanEntry> = {}): BudgetPlanEntry {
+  return {
+    id: 'plan-1',
+    categoryId: 'bcat-1',
+    month: '2026-01',
+    amountMinor: 10_000,
+    currency: BASE_CURRENCY,
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides,
+  };
+}
+
+function makeTransaction(overrides: Partial<Transaction> = {}): Transaction {
+  return {
+    id: 'tx-1',
+    date: '2026-01-15',
+    kind: 'expense',
+    categoryId: 'bcat-1',
+    amountMinor: 1_000,
+    currency: BASE_CURRENCY,
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides,
+  };
+}
+
+describe('storage/repositories — budget', () => {
+  let db: CapitalDatabase;
+  let dbName: string;
+
+  beforeEach(async () => {
+    const handle = await openTestDb();
+    db = handle.db;
+    dbName = handle.name;
+  });
+
+  afterEach(async () => {
+    await closeAndDeleteDb(db, dbName);
+  });
+
+  it('lists categories by kind (income, expense, savings), then order; archived only on request', async () => {
+    await putBudgetCategory(db, makeCategory({ id: 's', kind: 'savings', name: 'Oszczędność A' }));
+    await putBudgetCategory(
+      db,
+      makeCategory({ id: 'e2', kind: 'expense', name: 'Wydatek B', order: 1 }),
+    );
+    await putBudgetCategory(
+      db,
+      makeCategory({ id: 'e1', kind: 'expense', name: 'Wydatek C', order: 0 }),
+    );
+    await putBudgetCategory(
+      db,
+      makeCategory({ id: 'i', kind: 'income', name: 'Wpływ A', order: 5 }),
+    );
+    await putBudgetCategory(
+      db,
+      makeCategory({ id: 'arch', kind: 'income', name: 'Wpływ B', archived: true }),
+    );
+
+    expect((await listBudgetCategories(db)).map((c) => c.id)).toEqual(['i', 'e1', 'e2', 's']);
+    expect((await listBudgetCategories(db, { includeArchived: true })).map((c) => c.id)).toEqual([
+      'arch',
+      'i',
+      'e1',
+      'e2',
+      's',
+    ]);
+    expect(await getBudgetCategory(db, 'e2')).toEqual(
+      makeCategory({ id: 'e2', kind: 'expense', name: 'Wydatek B', order: 1 }),
+    );
+  });
+
+  it('gets a plan entry by (category, month)', async () => {
+    const entry = makePlanEntry();
+    await putPlanEntry(db, entry);
+
+    expect(await getPlanEntry(db, 'bcat-1', '2026-01')).toEqual(entry);
+    expect(await getPlanEntry(db, 'bcat-1', '2026-02')).toBeUndefined();
+  });
+
+  it('rejects a second plan entry for the same (category, month) with another id', async () => {
+    await putPlanEntry(db, makePlanEntry({ id: 'plan-1' }));
+
+    await expect(
+      putPlanEntry(db, makePlanEntry({ id: 'plan-2', amountMinor: 1 })),
+    ).rejects.toThrow();
+
+    expect(await listPlanEntries(db)).toEqual([makePlanEntry({ id: 'plan-1' })]);
+  });
+
+  it('updates a plan entry in place when the id is the same', async () => {
+    await putPlanEntry(db, makePlanEntry());
+    await putPlanEntry(db, makePlanEntry({ amountMinor: 99 }));
+
+    expect((await listPlanEntries(db)).map((e) => e.amountMinor)).toEqual([99]);
+  });
+
+  it('lists plan entries in an inclusive month range, sorted by month then category', async () => {
+    await putPlanEntry(db, makePlanEntry({ id: 'p1', month: '2026-01' }));
+    await putPlanEntry(db, makePlanEntry({ id: 'p2', month: '2026-02', categoryId: 'b' }));
+    await putPlanEntry(db, makePlanEntry({ id: 'p3', month: '2026-02', categoryId: 'a' }));
+    await putPlanEntry(db, makePlanEntry({ id: 'p4', month: '2026-03' }));
+    await putPlanEntry(db, makePlanEntry({ id: 'p5', month: '2026-04' }));
+
+    const range = await listPlanEntries(db, { fromMonth: '2026-02', toMonth: '2026-03' });
+    expect(range.map((e) => e.id)).toEqual(['p3', 'p2', 'p4']);
+
+    const forCategory = await listPlanEntries(db, { categoryId: 'bcat-1', fromMonth: '2026-03' });
+    expect(forCategory.map((e) => e.id)).toEqual(['p4', 'p5']);
+  });
+
+  it('lists transactions in an inclusive date range, ordered by date, createdAt, id', async () => {
+    await putTransaction(db, makeTransaction({ id: 'before', date: '2026-01-09' }));
+    await putTransaction(db, makeTransaction({ id: 'z', date: '2026-01-10', createdAt: 'b' }));
+    await putTransaction(db, makeTransaction({ id: 'y', date: '2026-01-10', createdAt: 'a' }));
+    await putTransaction(db, makeTransaction({ id: 'x', date: '2026-01-10', createdAt: 'a' }));
+    await putTransaction(db, makeTransaction({ id: 'end', date: '2026-01-20' }));
+    await putTransaction(db, makeTransaction({ id: 'after', date: '2026-01-21' }));
+
+    const result = await listTransactions(db, { from: '2026-01-10', to: '2026-01-20' });
+    expect(result.map((t) => t.id)).toEqual(['x', 'y', 'z', 'end']);
+
+    expect((await listTransactions(db, { to: '2026-01-09' })).map((t) => t.id)).toEqual(['before']);
+    expect((await listTransactions(db)).map((t) => t.id)).toHaveLength(6);
+  });
+
+  it('lists only the transactions of one category, also within a date range', async () => {
+    await putTransaction(db, makeTransaction({ id: 'a1', categoryId: 'a', date: '2026-01-01' }));
+    await putTransaction(db, makeTransaction({ id: 'a2', categoryId: 'a', date: '2026-02-01' }));
+    await putTransaction(db, makeTransaction({ id: 'b1', categoryId: 'b', date: '2026-01-01' }));
+
+    expect((await listTransactions(db, { categoryId: 'a' })).map((t) => t.id)).toEqual([
+      'a1',
+      'a2',
+    ]);
+    expect(
+      (await listTransactions(db, { categoryId: 'a', from: '2026-01-15' })).map((t) => t.id),
+    ).toEqual(['a2']);
+    expect(await getTransaction(db, 'b1')).toEqual(
+      makeTransaction({ id: 'b1', categoryId: 'b', date: '2026-01-01' }),
+    );
+  });
+
+  it('deletes a transaction and a plan entry, leaving the others', async () => {
+    await putTransaction(db, makeTransaction({ id: 't1' }));
+    await putTransaction(db, makeTransaction({ id: 't2' }));
+    await putPlanEntry(db, makePlanEntry({ id: 'p1', month: '2026-01' }));
+    await putPlanEntry(db, makePlanEntry({ id: 'p2', month: '2026-02' }));
+
+    await deleteTransaction(db, 't1');
+    await deletePlanEntry(db, 'p2');
+
+    expect((await listTransactions(db)).map((t) => t.id)).toEqual(['t2']);
+    expect((await listPlanEntries(db)).map((e) => e.id)).toEqual(['p1']);
+  });
+
+  it('rejects budget records with an empty id', async () => {
+    await expect(putBudgetCategory(db, makeCategory({ id: ' ' }))).rejects.toThrow(TypeError);
+    await expect(putPlanEntry(db, makePlanEntry({ id: '' }))).rejects.toThrow(TypeError);
+    await expect(putTransaction(db, makeTransaction({ id: '' }))).rejects.toThrow(TypeError);
   });
 });

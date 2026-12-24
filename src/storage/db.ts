@@ -1,9 +1,18 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { AppSettings, AssetClass, Holding, Valuation } from '../domain';
+import type {
+  AppSettings,
+  AssetClass,
+  BudgetCategory,
+  BudgetKind,
+  BudgetPlanEntry,
+  Holding,
+  Transaction,
+  Valuation,
+} from '../domain';
 import { runMigrations } from './migrations';
 
 export const DB_NAME = 'capital';
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export interface CapitalDB extends DBSchema {
   settings: { key: 'app'; value: AppSettings };
@@ -13,6 +22,21 @@ export interface CapitalDB extends DBSchema {
     key: string;
     value: Valuation;
     indexes: { 'by-holding': string; 'by-holding-date': [string, string] };
+  };
+  budgetCategories: {
+    key: string;
+    value: BudgetCategory;
+    indexes: { 'by-kind': BudgetKind };
+  };
+  budgetPlanEntries: {
+    key: string;
+    value: BudgetPlanEntry;
+    indexes: { 'by-category-month': [string, string]; 'by-month': string };
+  };
+  transactions: {
+    key: string;
+    value: Transaction;
+    indexes: { 'by-date': string; 'by-category': string };
   };
 }
 

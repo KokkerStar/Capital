@@ -7,7 +7,11 @@ import {
   parseBackup,
   serializeBackup,
 } from './backup';
-import { makeSyntheticBackupData } from './test-fixtures';
+import {
+  makeSyntheticBackupData,
+  makeSyntheticBackupFileV1,
+  makeSyntheticCapitalData,
+} from './test-fixtures';
 
 const EXPORTED_AT = '2026-12-20T10:15:00.000Z';
 
@@ -29,6 +33,9 @@ describe('backup serialization and helpers', () => {
       assetClasses: 2,
       holdings: 3,
       valuations: 4,
+      budgetCategories: 2,
+      budgetPlanEntries: 2,
+      transactions: 3,
     });
   });
 
@@ -39,6 +46,9 @@ describe('backup serialization and helpers', () => {
       assetClasses: [...data.assetClasses].reverse(),
       holdings: [...data.holdings].reverse(),
       valuations: [...data.valuations].reverse(),
+      budgetCategories: [...data.budgetCategories].reverse(),
+      budgetPlanEntries: [...data.budgetPlanEntries].reverse(),
+      transactions: [...data.transactions].reverse(),
     };
     const originalHoldingIds = reversed.holdings.map((h) => h.id);
 
@@ -109,7 +119,7 @@ describe('parseBackup', () => {
 
   it('returns newerSchema for schemaVersion > BACKUP_SCHEMA_VERSION and unsupportedSchema for 0 or string', () => {
     const newer = makeRawBackup();
-    newer.schemaVersion = 2;
+    newer.schemaVersion = 3;
     const resNewer = parseBackup(JSON.stringify(newer));
     expect(resNewer.ok).toBe(false);
     if (!resNewer.ok) {
@@ -252,6 +262,161 @@ describe('parseBackup', () => {
       expect('extra' in result.value.data.assetClasses[0]!).toBe(false);
       expect('extra' in result.value.data.holdings[0]!).toBe(false);
       expect('extra' in result.value.data.valuations[0]!).toBe(false);
+    }
+  });
+});
+
+type RawRecords = Array<Record<string, unknown>>;
+
+function budgetOf(raw: Record<string, unknown>): {
+  settings: Record<string, unknown>;
+  budgetCategories: RawRecords;
+  budgetPlanEntries: RawRecords;
+  transactions: RawRecords;
+} {
+  return raw.data as {
+    settings: Record<string, unknown>;
+    budgetCategories: RawRecords;
+    budgetPlanEntries: RawRecords;
+    transactions: RawRecords;
+  };
+}
+
+describe('parseBackup — budget (schema v2)', () => {
+  it('migrates a v1 file (no budget fields) to v2 with empty budget arrays', () => {
+    const result = parseBackup(JSON.stringify(makeSyntheticBackupFileV1(EXPORTED_AT)));
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.schemaVersion).toBe(2);
+      expect(result.value.data).toEqual(makeSyntheticCapitalData());
+      expect(result.value.data.budgetCategories).toEqual([]);
+      expect(result.value.data.budgetPlanEntries).toEqual([]);
+      expect(result.value.data.transactions).toEqual([]);
+    }
+  });
+
+  it('round-trips v2 with budget records and settings.budget', () => {
+    const data = makeSyntheticBackupData();
+    const result = parseBackup(serializeBackup(data, EXPORTED_AT));
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.data).toEqual(data);
+      expect(result.value.data.settings.budget).toEqual(data.settings.budget);
+      expect(result.value.data.budgetCategories[1]?.linkedAssetClassId).toBe('class-a');
+      expect(result.value.data.transactions.find((t) => t.id === 'tx-2')?.details).toBe(
+        'Opis testowy',
+      );
+    }
+  });
+
+  it('reports missingReference for unknown categoryId and invalidField for kind mismatch', () => {
+    const raw = makeRawBackup();
+    const data = budgetOf(raw);
+    data.transactions[0]!.categoryId = 'no-such-category';
+    data.transactions[1]!.kind = 'income';
+    data.budgetPlanEntries[0]!.categoryId = 'no-such-category';
+
+    const result = parseBackup(JSON.stringify(raw));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContainEqual({
+        path: 'data.transactions[0].categoryId',
+        code: 'missingReference',
+      });
+      expect(result.error).toContainEqual({
+        path: 'data.transactions[1].kind',
+        code: 'invalidField',
+      });
+      expect(result.error).toContainEqual({
+        path: 'data.budgetPlanEntries[0].categoryId',
+        code: 'missingReference',
+      });
+    }
+  });
+
+  it('reports duplicatePlanEntry with path of the second entry for the same category and month', () => {
+    const raw = makeRawBackup();
+    const data = budgetOf(raw);
+    data.budgetPlanEntries[1]!.categoryId = data.budgetPlanEntries[0]!.categoryId;
+    data.budgetPlanEntries[1]!.month = data.budgetPlanEntries[0]!.month;
+
+    const result = parseBackup(JSON.stringify(raw));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toEqual([
+        { path: 'data.budgetPlanEntries[1]', code: 'duplicatePlanEntry' },
+      ]);
+    }
+  });
+
+  it('reports invalidField for negative plan amount and zero transaction amount', () => {
+    const raw = makeRawBackup();
+    const data = budgetOf(raw);
+    data.budgetPlanEntries[0]!.amountMinor = -1;
+    data.transactions[0]!.amountMinor = 0;
+
+    const result = parseBackup(JSON.stringify(raw));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContainEqual({
+        path: 'data.budgetPlanEntries[0].amountMinor',
+        code: 'invalidField',
+      });
+      expect(result.error).toContainEqual({
+        path: 'data.transactions[0].amountMinor',
+        code: 'invalidField',
+      });
+    }
+  });
+
+  it('reports invalidField for budget settings out of range', () => {
+    const raw = makeRawBackup();
+    const budget = budgetOf(raw).settings.budget as { lateIncomeShift: { fromDay: number } };
+    budget.lateIncomeShift.fromDay = 40;
+
+    const result = parseBackup(JSON.stringify(raw));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toEqual([
+        { path: 'data.settings.budget.lateIncomeShift.fromDay', code: 'invalidField' },
+      ]);
+    }
+  });
+
+  it('reports invalidField for bad category, month, date and details', () => {
+    const raw = makeRawBackup();
+    const data = budgetOf(raw);
+    data.budgetCategories[0]!.kind = 'other';
+    data.budgetCategories[1]!.name = '';
+    data.budgetPlanEntries[1]!.month = '2026-13';
+    data.transactions[2]!.date = '2026-02-30';
+    data.transactions[1]!.details = 'x'.repeat(501);
+
+    const result = parseBackup(JSON.stringify(raw));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toEqual(
+        expect.arrayContaining([
+          { path: 'data.budgetCategories[0].kind', code: 'invalidField' },
+          { path: 'data.budgetCategories[1].name', code: 'invalidField' },
+          { path: 'data.budgetPlanEntries[1].month', code: 'invalidField' },
+          { path: 'data.transactions[2].date', code: 'invalidField' },
+          { path: 'data.transactions[1].details', code: 'invalidField' },
+        ]),
+      );
+    }
+  });
+
+  it('reports invalidField when a v2 file lacks budget arrays', () => {
+    const raw = makeRawBackup();
+    delete (raw.data as Record<string, unknown>).transactions;
+
+    const result = parseBackup(JSON.stringify(raw));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toEqual([{ path: 'data.transactions', code: 'invalidField' }]);
     }
   });
 });

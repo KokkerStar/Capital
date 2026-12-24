@@ -9,7 +9,18 @@ export {
 } from './db';
 export { MIGRATIONS, runMigrations, type Migration } from './migrations';
 export {
+  deletePlanEntry,
+  deleteTransaction,
   deleteValuation,
+  getBudgetCategory,
+  getPlanEntry,
+  getTransaction,
+  listBudgetCategories,
+  listPlanEntries,
+  listTransactions,
+  putBudgetCategory,
+  putPlanEntry,
+  putTransaction,
   getAssetClass,
   getHolding,
   getSettings,

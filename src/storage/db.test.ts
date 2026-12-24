@@ -24,21 +24,51 @@ describe('storage/db', () => {
     }
   });
 
-  it('opens a fresh database at schema v1 with all required object stores', async () => {
+  it('opens a fresh database at schema v2 with all 7 object stores', async () => {
     const handle = await openTestDb();
     openHandles.push(handle);
 
     expect(DB_NAME).toBe('capital');
-    expect(handle.db.version).toBe(1);
+    expect(handle.db.version).toBe(2);
     expect(Array.from(handle.db.objectStoreNames).sort()).toEqual([
       'assetClasses',
+      'budgetCategories',
+      'budgetPlanEntries',
       'holdings',
       'settings',
+      'transactions',
       'valuations',
     ]);
   });
 
-  it('creates all required indexes and keyPaths on schema v1 stores', async () => {
+  it('creates budget store indexes, with a unique (categoryId, month) index', async () => {
+    const handle = await openTestDb();
+    openHandles.push(handle);
+
+    const tx = handle.db.transaction(
+      ['budgetCategories', 'budgetPlanEntries', 'transactions'],
+      'readonly',
+    );
+    const categories = tx.objectStore('budgetCategories');
+    const planEntries = tx.objectStore('budgetPlanEntries');
+    const transactions = tx.objectStore('transactions');
+
+    expect(categories.keyPath).toBe('id');
+    expect(Array.from(categories.indexNames)).toEqual(['by-kind']);
+
+    expect(planEntries.keyPath).toBe('id');
+    expect(Array.from(planEntries.indexNames).sort()).toEqual(['by-category-month', 'by-month']);
+    const pairIndex = planEntries.index('by-category-month');
+    expect(pairIndex.keyPath).toEqual(['categoryId', 'month']);
+    expect(pairIndex.unique).toBe(true);
+
+    expect(transactions.keyPath).toBe('id');
+    expect(Array.from(transactions.indexNames).sort()).toEqual(['by-category', 'by-date']);
+
+    await tx.done;
+  });
+
+  it('keeps indexes and keyPaths of the v1 stores', async () => {
     const handle = await openTestDb();
     openHandles.push(handle);
 

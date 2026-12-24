@@ -53,7 +53,7 @@ describe('App', () => {
     render(<App dbName={dbName} />);
     await screen.findByRole('heading', { level: 2, name: texts.dashboardTitle });
 
-    const upgradeRequest = globalThis.indexedDB.open(dbName, 2);
+    const upgradeRequest = globalThis.indexedDB.open(dbName, 3);
     const upgradedDb = await new Promise<IDBDatabase>((resolve, reject) => {
       upgradeRequest.onblocked = () => reject(new Error('Upgrade should not stay blocked'));
       upgradeRequest.onerror = () => reject(upgradeRequest.error);

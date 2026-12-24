@@ -14,6 +14,7 @@ import {
   type AppSettings,
   type AssetClass,
   type AssetClassInput,
+  type BackupCounts,
   type BackupFile,
   type BackupIssue,
   type Holding,
@@ -52,8 +53,8 @@ export type CommandResult<T> = Result<T, ValidationIssue[]>;
 
 export interface ImportPreview {
   file: BackupFile;
-  incoming: { assetClasses: number; holdings: number; valuations: number };
-  current: { assetClasses: number; holdings: number; valuations: number };
+  incoming: BackupCounts;
+  current: BackupCounts;
 }
 
 export interface CapitalService {
