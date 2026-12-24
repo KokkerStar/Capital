@@ -3,7 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from './App';
-import { budgetActionLabel, budgetTexts, texts } from './texts';
+import { budgetActionLabel, budgetTexts, importTexts, texts } from './texts';
 
 function deleteDb(name: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -84,6 +84,7 @@ describe('BudgetScreen (via App)', () => {
       budgetTexts.tabCategories,
       budgetTexts.tabPlan,
       budgetTexts.tabTransactions,
+      importTexts.tab,
       budgetTexts.tabSettings,
     ]);
   });
@@ -109,6 +110,7 @@ describe('BudgetScreen (via App)', () => {
       budgetTexts.tabCategories,
       budgetTexts.tabPlan,
       budgetTexts.tabTransactions,
+      importTexts.tab,
       budgetTexts.tabSettings,
     ]);
     const headings = (await screen.findAllByRole('heading', { level: 3 })).map(

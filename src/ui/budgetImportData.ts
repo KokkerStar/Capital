@@ -1,6 +1,10 @@
 import {
+  categoryKeyId,
   guessColumnMapping,
+  normalizeCategoryName,
+  parseImportKind,
   type BudgetCategory,
+  type ColumnMapping,
   type CategoryResolution,
   type ImportCategoryKey,
   type RawCell,
@@ -83,4 +87,22 @@ export function defaultSheetIndex(workbook: RawWorkbook): number {
 export function headerRowOptions(sheet: RawSheet): number[] {
   const count = Math.max(1, Math.min(sheet.rows.length, MAX_HEADER_ROW));
   return Array.from({ length: count }, (_, i) => i);
+}
+
+/** Liczba wierszy pliku przypadających na każdy klucz kategorii (po wierszu nagłówka). */
+export function categoryRowCounts(sheet: RawSheet, mapping: ColumnMapping): Map<string, number> {
+  const counts = new Map<string, number>();
+  const kindCol = mapping.columns.kind;
+  const categoryCol = mapping.columns.category;
+  if (kindCol === undefined || categoryCol === undefined) return counts;
+  for (const row of sheet.rows.slice(mapping.headerRow + 1)) {
+    const kind = parseImportKind(row[kindCol] ?? null);
+    const rawName = row[categoryCol];
+    if (kind === null || rawName === null || rawName === undefined) continue;
+    const name = normalizeCategoryName(String(rawName));
+    if (name === '') continue;
+    const id = categoryKeyId({ kind, name });
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return counts;
 }
