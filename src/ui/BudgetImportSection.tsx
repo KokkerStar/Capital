@@ -4,6 +4,7 @@ import {
   useBudgetCategories,
   useCapitalService,
   useImportBatches,
+  useToday,
   useTransactions,
 } from '../app';
 import {
@@ -11,6 +12,7 @@ import {
   categoryKeyId,
   guessColumnMapping,
   isMappingComplete,
+  parsePlanSheet,
   suggestCategoryResolutions,
   type CategoryResolution,
   type ColumnMapping,
@@ -18,12 +20,15 @@ import {
   type ImportParseError,
   type RawWorkbook,
 } from '../domain';
+import { BudgetPlanImport } from './BudgetPlanImport';
 import { downloadJsonFile } from './download';
+import { Segmented } from './Segmented';
 import {
   categoryRowCounts,
   columnOptions,
   defaultSheetIndex,
   headerRowOptions,
+  planSheetIndex,
   resolutionOptions,
   resolutionValue,
 } from './budgetImportData';
@@ -42,10 +47,16 @@ import {
   importUndoConfirmText,
   importUndoLabel,
   importUndoneText,
+  planImportTexts,
 } from './texts';
 
 const FIELDS: readonly ImportField[] = ['date', 'kind', 'category', 'amount', 'details'];
 const MAX_DISPLAYED_ISSUES = 50;
+
+const TARGET_OPTIONS = [
+  { value: 'transactions', label: planImportTexts.targetTransactions },
+  { value: 'plan', label: planImportTexts.targetPlan },
+] as const;
 
 type Notice = { tone: 'success' | 'error'; text: string } | null;
 
@@ -59,6 +70,7 @@ export function BudgetImportSection(): JSX.Element {
   const categories = useBudgetCategories({ includeArchived: true });
   const transactions = useTransactions();
   const batches = useImportBatches();
+  const currentYear = Number(useToday().slice(0, 4));
 
   const [reading, setReading] = useState(false);
   const [parseError, setParseError] = useState<ImportParseError | null>(null);
@@ -76,9 +88,18 @@ export function BudgetImportSection(): JSX.Element {
 
   const sheet = workbook?.sheets[sheetIndex];
   const mappingComplete = isMappingComplete(mapping);
+  const planIndex = useMemo(
+    () => (workbook ? planSheetIndex(workbook, currentYear) : -1),
+    [workbook, currentYear],
+  );
+  // Arkusz z planem rocznym nie ma kolumn transakcji, więc ma osobny podgląd (T27).
+  const isPlan = useMemo(
+    () => sheet !== undefined && parsePlanSheet(sheet, currentYear) !== null,
+    [sheet, currentYear],
+  );
 
   const report = useMemo(() => {
-    if (!sheet || !mappingComplete || !categories || !transactions) return null;
+    if (!sheet || isPlan || !mappingComplete || !categories || !transactions) return null;
     return buildTransactionImport({
       sheet,
       mapping,
@@ -87,7 +108,7 @@ export function BudgetImportSection(): JSX.Element {
       transactions,
       absoluteAmounts,
     });
-  }, [sheet, mapping, mappingComplete, choices, categories, transactions, absoluteAmounts]);
+  }, [sheet, isPlan, mapping, mappingComplete, choices, categories, transactions, absoluteAmounts]);
 
   // Pełna mapa decyzji (wybory użytkownika + sugestie), przekazywana do zapisu (T20).
   const resolutions = useMemo(() => {
@@ -265,6 +286,16 @@ export function BudgetImportSection(): JSX.Element {
 
         {workbook && sheet ? (
           <>
+            {planIndex !== -1 && workbook.sheets.length > 1 ? (
+              <Segmented
+                label={planImportTexts.targetLabel}
+                options={TARGET_OPTIONS}
+                value={isPlan ? 'plan' : 'transactions'}
+                onChange={(target) =>
+                  handleSheet(target === 'plan' ? planIndex : defaultSheetIndex(workbook))
+                }
+              />
+            ) : null}
             {workbook.sheets.length > 1 ? (
               <div className="field">
                 <label htmlFor="import-sheet">{importTexts.sheetLabel}</label>
@@ -282,50 +313,68 @@ export function BudgetImportSection(): JSX.Element {
               </div>
             ) : null}
 
-            <fieldset className="form-fieldset import-columns">
-              <legend className="form-legend">{importTexts.columnsTitle}</legend>
-              <div className="field">
-                <label htmlFor="import-header-row">{importTexts.headerRowLabel}</label>
-                <select
-                  id="import-header-row"
-                  value={mapping.headerRow}
-                  onChange={(e) =>
-                    setMapping((prev) => ({ ...prev, headerRow: Number(e.target.value) }))
-                  }
-                >
-                  {headerRowOptions(sheet).map((i) => (
-                    <option key={i} value={i}>
-                      {i + 1}
-                    </option>
+            {isPlan ? null : (
+              <>
+                <fieldset className="form-fieldset import-columns">
+                  <legend className="form-legend">{importTexts.columnsTitle}</legend>
+                  <div className="field">
+                    <label htmlFor="import-header-row">{importTexts.headerRowLabel}</label>
+                    <select
+                      id="import-header-row"
+                      value={mapping.headerRow}
+                      onChange={(e) =>
+                        setMapping((prev) => ({ ...prev, headerRow: Number(e.target.value) }))
+                      }
+                    >
+                      {headerRowOptions(sheet).map((i) => (
+                        <option key={i} value={i}>
+                          {i + 1}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {FIELDS.map((field) => (
+                    <div className="field" key={field}>
+                      <label htmlFor={`import-col-${field}`}>
+                        {importTexts.fieldLabels[field]}
+                      </label>
+                      <select
+                        id={`import-col-${field}`}
+                        value={mapping.columns[field] ?? ''}
+                        onChange={(e) => handleColumn(field, e.target.value)}
+                      >
+                        <option value="">{importTexts.noColumn}</option>
+                        {options.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   ))}
-                </select>
-              </div>
-              {FIELDS.map((field) => (
-                <div className="field" key={field}>
-                  <label htmlFor={`import-col-${field}`}>{importTexts.fieldLabels[field]}</label>
-                  <select
-                    id={`import-col-${field}`}
-                    value={mapping.columns[field] ?? ''}
-                    onChange={(e) => handleColumn(field, e.target.value)}
-                  >
-                    <option value="">{importTexts.noColumn}</option>
-                    {options.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ))}
-            </fieldset>
-            {!mappingComplete ? (
-              <p className="form-alert" role="alert">
-                {importTexts.mappingIncomplete}
-              </p>
-            ) : null}
+                </fieldset>
+                {!mappingComplete ? (
+                  <p className="form-alert" role="alert">
+                    {importTexts.mappingIncomplete}
+                  </p>
+                ) : null}
+              </>
+            )}
           </>
         ) : null}
       </section>
+
+      {isPlan && sheet && categories ? (
+        <BudgetPlanImport
+          key={sheetIndex}
+          sheet={sheet}
+          categories={categories}
+          onImported={(text) => {
+            resetWizard();
+            setNotice({ tone: 'success', text });
+          }}
+        />
+      ) : null}
 
       {report && categories ? (
         <>

@@ -304,6 +304,13 @@ export function CapitalProvider({
         }
         return result;
       },
+      async commitPlanImport(input) {
+        const result = await rawService.commitPlanImport(input);
+        if (result.ok) {
+          bump();
+        }
+        return result;
+      },
       async undoImportBatch(batchId) {
         const result = await rawService.undoImportBatch(batchId);
         if (result.ok) {

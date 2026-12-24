@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zlecone wprost przez Człowieka 2026-12-24 („Popraw wygląd sekcji Plan…”). `done` po merge'u PR z tym plikiem.
+`done` · zlecone wprost przez Człowieka 2026-12-24 („Popraw wygląd sekcji Plan…”). PR #52 zmergowany 2026-12-24.
 
 ## Cel
 

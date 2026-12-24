@@ -42,6 +42,7 @@ export {
   type ImportBatchDeletion,
   type ImportBatchWrite,
 } from './importBatches';
+export { commitPlanEntries, type PlanImportWrite } from './planImport';
 export {
   deleteAssetClass,
   deleteBudgetCategory,

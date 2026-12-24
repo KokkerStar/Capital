@@ -35,6 +35,7 @@ import {
   type BudgetValidationIssue,
   type CategoryResolution,
   type ImportBatch,
+  type PlanImportCategory,
   type TransactionImportReport,
   type Holding,
   type HoldingInput,
@@ -79,6 +80,7 @@ import {
   putValuation,
   replaceAll,
   commitImportBatch,
+  commitPlanEntries,
   deleteImportBatch,
   listImportBatches,
   type CapitalDatabase,
@@ -127,6 +129,18 @@ export interface TransactionImportCommit {
 }
 
 export type TransactionImportError = 'nothingToImport' | 'staleCategories' | 'invalidDraft';
+
+export interface PlanImportCommit {
+  year: number;
+  categories: readonly PlanImportCategory[];
+}
+
+export interface PlanImportSummary {
+  entries: number;
+  categories: number;
+}
+
+export type PlanImportError = 'nothingToImport' | 'invalidDraft';
 
 export interface CapitalService {
   listAssetClasses(opts?: { includeArchived?: boolean }): Promise<AssetClass[]>;
@@ -191,6 +205,9 @@ export interface CapitalService {
   ): Promise<Result<ImportBatch, TransactionImportError>>;
   undoImportBatch(batchId: string): Promise<Result<ImportBatchDeletion, 'notFound'>>;
   listImportBatches(): Promise<ImportBatch[]>;
+
+  /** Plan roczny z arkusza (D30): brakujące kategorie i kwoty > 0; reszta planu bez zmian. */
+  commitPlanImport(input: PlanImportCommit): Promise<Result<PlanImportSummary, PlanImportError>>;
 }
 
 export class NotFoundError extends Error {
@@ -926,6 +943,68 @@ export function createCapitalService(db: CapitalDatabase, deps?: Partial<AppDeps
 
     async listImportBatches() {
       return listImportBatches(db);
+    },
+
+    async commitPlanImport({ year, categories }) {
+      const all = await listBudgetCategories(db, { includeArchived: true });
+      const suggested = suggestCategoryResolutions(categories, all);
+      const timestamp = resolvedDeps.now();
+      const newCategories: BudgetCategory[] = [];
+      const entries: BudgetPlanEntry[] = [];
+
+      for (const category of categories) {
+        const resolution = suggested.get(categoryKeyId(category));
+        let categoryId: string;
+        if (resolution?.action === 'existing') {
+          categoryId = resolution.categoryId;
+        } else {
+          const validation = validateBudgetCategory(category);
+          if (!validation.ok) {
+            return err('invalidDraft');
+          }
+          const { kind, name } = validation.value;
+          categoryId = resolvedDeps.newId();
+          newCategories.push({
+            id: categoryId,
+            kind,
+            name,
+            order: nextOrder([...all, ...newCategories].filter((item) => item.kind === kind)),
+            archived: false,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          });
+        }
+
+        for (const [month, amountMinor] of category.amounts) {
+          if (Number(month.slice(0, 4)) !== year) {
+            continue;
+          }
+          const validation = validatePlanEntry({
+            categoryId,
+            month,
+            amountMinor,
+            currency: BASE_CURRENCY,
+          });
+          if (!validation.ok || amountMinor === 0) {
+            return err('invalidDraft');
+          }
+          entries.push({
+            id: resolvedDeps.newId(),
+            categoryId,
+            month,
+            amountMinor,
+            currency: BASE_CURRENCY,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          });
+        }
+      }
+
+      if (entries.length === 0 && newCategories.length === 0) {
+        return err('nothingToImport');
+      }
+      await commitPlanEntries(db, { categories: newCategories, entries });
+      return ok({ entries: entries.length, categories: newCategories.length });
     },
   };
 }
