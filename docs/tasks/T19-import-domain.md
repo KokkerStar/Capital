@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · czeka na akceptację Człowieka (razem z D22)
+`approved` · zaakceptowane przez Człowieka 2026-12-24 (razem z D22) · plan: [`T19-import-domain.plan.md`](T19-import-domain.plan.md)
 
 ## Cel
 
@@ -98,6 +98,7 @@ PLAN.md                                         (D22)
 docs/tasks/T18-import-parser.md                 (status done)
 docs/tasks/T19-import-domain.md                 (ten plik)
 src/domain/import/types.ts
+src/domain/import/csv.ts          + csv.test.ts           (puste wiersze zachowane dla numeracji)
 src/domain/import/mapping.ts      + mapping.test.ts       (nowe)
 src/domain/import/cells.ts        + cells.test.ts         (nowe)
 src/domain/import/categories.ts   + categories.test.ts    (nowe)
@@ -119,6 +120,7 @@ src/domain/index.ts
 
 | Plik testu | Przypadek | Oczekiwane |
 | ---------- | --------- | ---------- |
+| `csv.test.ts` | pusty wiersz w środku pliku | zachowany jako `[null]`, numery wierszy zgodne z plikiem |
 | `cells.test.ts` | daty: ISO, `24.12.2026`, `1/2/2026`, serial `46380`, `31.02.2026`, tekst, `true` | ISO albo `null` |
 |  | kwoty: `1234.5`, `0.1+0.2`, `"1 234,56 zł"`, `"1234,567"`, `0`, `-5`, `"abc"`, `null` | grosze albo właściwy błąd |
 |  | rodzaje pl/en, wielkość liter, nieznany | `BudgetKind` albo `null` |
