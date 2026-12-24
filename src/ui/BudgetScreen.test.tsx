@@ -301,6 +301,57 @@ describe('BudgetScreen (via App)', () => {
     );
   });
 
+  it('keeps the save status mounted, empty and unstyled until something is saved', async () => {
+    const { user } = await renderBudget();
+    await user.click(screen.getByRole('button', { name: budgetTexts.tabSettings }));
+    const year = await screen.findByLabelText(budgetTexts.startYearLabel);
+
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+    expect(status).not.toHaveClass('status-message');
+
+    await user.click(screen.getByRole('button', { name: texts.saveButton }));
+    await waitFor(() => expect(status).toHaveTextContent(budgetTexts.settingsSaved));
+
+    await user.type(year, '1');
+    expect(status).toBeInTheDocument();
+    expect(status).toBeEmptyDOMElement();
+  });
+
+  it('groups late income and savings rate settings', async () => {
+    const { user } = await renderBudget();
+    await user.click(screen.getByRole('button', { name: budgetTexts.tabSettings }));
+
+    const shift = await screen.findByRole('group', { name: budgetTexts.shiftLegend });
+    expect(within(shift).getByLabelText(budgetTexts.shiftFromDayLabel)).toBeInTheDocument();
+    const rate = screen.getByRole('group', { name: budgetTexts.savingsRateLegend });
+    expect(within(rate).getAllByRole('radio')).toHaveLength(2);
+  });
+
+  it('restores the last saved day when the shift is turned off with an invalid day', async () => {
+    const { user } = await renderBudget();
+    await user.click(screen.getByRole('button', { name: budgetTexts.tabSettings }));
+    const toggle = await screen.findByLabelText(budgetTexts.shiftEnabledLabel);
+    const day = screen.getByLabelText(budgetTexts.shiftFromDayLabel);
+
+    await user.click(toggle);
+    await user.clear(day);
+    await user.type(day, '20');
+    await user.click(screen.getByRole('button', { name: texts.saveButton }));
+    await screen.findByText(budgetTexts.settingsSaved);
+
+    await user.clear(day);
+    await user.type(day, '99');
+    await user.click(screen.getByRole('button', { name: texts.saveButton }));
+    await screen.findByText(budgetTexts.errors.outOfRange);
+
+    await user.click(toggle);
+    expect(day).toHaveValue(20);
+    expect(screen.queryByText(budgetTexts.errors.outOfRange)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: texts.saveButton }));
+    expect(await screen.findByText(budgetTexts.settingsSaved)).toBeInTheDocument();
+  });
+
   describe('deletion (T25)', () => {
     const trash = (name: string) =>
       screen.getByRole('button', { name: budgetActionLabel('delete', name) });

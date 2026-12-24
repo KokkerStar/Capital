@@ -216,9 +216,11 @@ describe('ValuationsPanel', () => {
       const row = holdingItem.querySelector('.holding-row')!;
       expect(normalizeSpaces(row.textContent ?? '')).toContain('900,00 zł');
     });
-    expect(
-      within(holdingItem).getByRole('button', { name: 'Edytuj wycenę z 10.12.2026' }),
-    ).toHaveFocus();
+    await waitFor(() =>
+      expect(
+        within(holdingItem).getByRole('button', { name: 'Edytuj wycenę z 10.12.2026' }),
+      ).toHaveFocus(),
+    );
 
     // Two-step delete cancel keeps entry
     await user.click(within(holdingItem).getByRole('button', { name: 'Usuń wycenę z 10.12.2026' }));
@@ -244,7 +246,10 @@ describe('ValuationsPanel', () => {
       expect(within(holdingItem).getByText(texts.noValuation)).toBeInTheDocument();
       expect(within(holdingItem).getByText(texts.emptyValuations)).toBeInTheDocument();
     });
-    expect(within(holdingItem).getByLabelText(texts.valuationAmountLabel)).toHaveFocus();
+    // Lista znika przy odświeżeniu danych, chwilę przed przeniesieniem fokusu.
+    await waitFor(() =>
+      expect(within(holdingItem).getByLabelText(texts.valuationAmountLabel)).toHaveFocus(),
+    );
   });
 
   it('orders multiple valuations on the same day by newest createdAt first (Review Focus 2)', async () => {
