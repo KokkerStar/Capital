@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-24 (razem z D21) · plan: [`T17-budget-dashboard.plan.md`](T17-budget-dashboard.plan.md)
+`done` · zmergowane w PR #37 (2026-12-24) · plan: [`T17-budget-dashboard.plan.md`](T17-budget-dashboard.plan.md)
 
 ## Cel
 
