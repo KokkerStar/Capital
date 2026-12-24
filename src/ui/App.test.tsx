@@ -41,6 +41,9 @@ describe('App', () => {
         .getAllByRole('button')
         .map((button) => button.textContent),
     ).toEqual([texts.navDashboard, texts.navClasses, texts.navBudget, texts.navBackup]);
+    for (const name of ['Klasy i pozycje', 'Kopia zapasowa']) {
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-label', name);
+    }
 
     await user.click(screen.getByRole('button', { name: texts.navClasses }));
     expect(await screen.findByRole('heading', { name: 'Akcje' })).toBeInTheDocument();

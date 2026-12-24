@@ -9,63 +9,39 @@ import { budgetTexts, importTexts } from './texts';
 
 type BudgetTab = 'dashboard' | 'categories' | 'plan' | 'transactions' | 'import' | 'settings';
 
+const TABS: readonly { tab: BudgetTab; label: string }[] = [
+  { tab: 'dashboard', label: budgetTexts.tabDashboard },
+  { tab: 'categories', label: budgetTexts.tabCategories },
+  { tab: 'plan', label: budgetTexts.tabPlan },
+  { tab: 'transactions', label: budgetTexts.tabTransactions },
+  { tab: 'import', label: importTexts.tab },
+  { tab: 'settings', label: budgetTexts.tabSettings },
+];
+
 export function BudgetScreen(): JSX.Element {
   const [tab, setTab] = useState<BudgetTab>('dashboard');
 
   return (
     <section aria-labelledby="budget-screen-title">
-      <h2 id="budget-screen-title" className="screen-title">
+      <h2 id="budget-screen-title" className="screen-title budget-title">
         {budgetTexts.title}
       </h2>
       <div className="budget-tabs" role="group" aria-label={budgetTexts.tabsLabel}>
-        <button
-          type="button"
-          className={`nav-btn${tab === 'dashboard' ? ' nav-btn-active' : ''}`}
-          aria-pressed={tab === 'dashboard'}
-          onClick={() => setTab('dashboard')}
-        >
-          {budgetTexts.tabDashboard}
-        </button>
-        <button
-          type="button"
-          className={`nav-btn${tab === 'categories' ? ' nav-btn-active' : ''}`}
-          aria-pressed={tab === 'categories'}
-          onClick={() => setTab('categories')}
-        >
-          {budgetTexts.tabCategories}
-        </button>
-        <button
-          type="button"
-          className={`nav-btn${tab === 'plan' ? ' nav-btn-active' : ''}`}
-          aria-pressed={tab === 'plan'}
-          onClick={() => setTab('plan')}
-        >
-          {budgetTexts.tabPlan}
-        </button>
-        <button
-          type="button"
-          className={`nav-btn${tab === 'transactions' ? ' nav-btn-active' : ''}`}
-          aria-pressed={tab === 'transactions'}
-          onClick={() => setTab('transactions')}
-        >
-          {budgetTexts.tabTransactions}
-        </button>
-        <button
-          type="button"
-          className={`nav-btn${tab === 'import' ? ' nav-btn-active' : ''}`}
-          aria-pressed={tab === 'import'}
-          onClick={() => setTab('import')}
-        >
-          {importTexts.tab}
-        </button>
-        <button
-          type="button"
-          className={`nav-btn${tab === 'settings' ? ' nav-btn-active' : ''}`}
-          aria-pressed={tab === 'settings'}
-          onClick={() => setTab('settings')}
-        >
-          {budgetTexts.tabSettings}
-        </button>
+        {TABS.map((item) => (
+          <button
+            key={item.tab}
+            type="button"
+            className={`nav-btn${tab === item.tab ? ' nav-btn-active' : ''}`}
+            aria-pressed={tab === item.tab}
+            onClick={(event) => {
+              setTab(item.tab);
+              // Pasek przewija się w bok (D27); jsdom nie ma tej funkcji.
+              event.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+            }}
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
       {tab === 'dashboard' ? <BudgetDashboardSection /> : null}
       {tab === 'categories' ? <BudgetCategoriesSection /> : null}

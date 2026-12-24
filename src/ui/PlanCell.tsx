@@ -108,6 +108,7 @@ export function PlanCell({
         type="text"
         inputMode="decimal"
         className="plan-input"
+        style={{ width: `max(6.5rem, ${text.length + 2}ch)` }}
         aria-label={label}
         value={text}
         readOnly={readOnly}

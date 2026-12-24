@@ -187,6 +187,29 @@ describe('BudgetScreen (via App)', () => {
     expect(
       screen.getByRole('button', { name: budgetActionLabel('up', 'Wydatek C') }),
     ).toBeDisabled();
+    // Użyta strzałka jest nieaktywna, więc fokus przechodzi na przeciwną (D27).
+    expect(
+      screen.getByRole('button', { name: budgetActionLabel('down', 'Wydatek C') }),
+    ).toHaveFocus();
+  });
+
+  it('shows category actions as icons with short titles', async () => {
+    const { user } = await renderBudget();
+    await screen.findAllByRole('heading', { level: 3 });
+    await addCategory(user, 'expense', 'Wydatek B');
+    await within(kindSection('expense')).findByText('Wydatek B');
+
+    const actions = [
+      ['rename', budgetTexts.renameButton],
+      ['up', budgetTexts.moveUpButton],
+      ['down', budgetTexts.moveDownButton],
+      ['archive', texts.archiveButton],
+    ] as const;
+    for (const [action, title] of actions) {
+      const button = screen.getByRole('button', { name: budgetActionLabel(action, 'Wydatek B') });
+      expect(button).toHaveAttribute('title', title);
+      expect(button).toHaveTextContent('');
+    }
   });
 
   it('archives a category, lists it under Zarchiwizowane and restores it', async () => {

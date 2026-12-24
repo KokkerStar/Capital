@@ -14,6 +14,7 @@ import {
   type CommandResult,
   type ValuationDraft,
 } from '../app';
+import { IconButton } from './IconButton';
 import { ValuationForm } from './ValuationForm';
 import { texts, valuationActionLabel } from './texts';
 
@@ -223,7 +224,7 @@ export function ValuationsPanel({ holding, panelId }: ValuationsPanelProps): JSX
                           </>
                         ) : (
                           <>
-                            <button
+                            <IconButton
                               ref={(el) => {
                                 if (el) {
                                   editButtonRefs.current.set(valuation.id, el);
@@ -231,18 +232,16 @@ export function ValuationsPanel({ holding, panelId }: ValuationsPanelProps): JSX
                                   editButtonRefs.current.delete(valuation.id);
                                 }
                               }}
-                              type="button"
-                              className="btn btn-ghost"
-                              aria-label={valuationActionLabel('edit', formattedDate)}
+                              icon="edit"
+                              title={texts.editButton}
+                              label={valuationActionLabel('edit', formattedDate)}
                               onClick={() => {
                                 setConfirmingId(null);
                                 setPanelError(null);
                                 setEditingId(valuation.id);
                               }}
-                            >
-                              {texts.editButton}
-                            </button>
-                            <button
+                            />
+                            <IconButton
                               ref={(el) => {
                                 if (el) {
                                   deleteButtonRefs.current.set(valuation.id, el);
@@ -250,17 +249,16 @@ export function ValuationsPanel({ holding, panelId }: ValuationsPanelProps): JSX
                                   deleteButtonRefs.current.delete(valuation.id);
                                 }
                               }}
-                              type="button"
-                              className="btn btn-ghost btn-danger"
-                              aria-label={valuationActionLabel('delete', formattedDate)}
+                              icon="delete"
+                              title={texts.deleteButton}
+                              danger
+                              label={valuationActionLabel('delete', formattedDate)}
                               onClick={() => {
                                 setEditingId(null);
                                 setPanelError(null);
                                 setConfirmingId(valuation.id);
                               }}
-                            >
-                              {texts.deleteButton}
-                            </button>
+                            />
                           </>
                         )}
                       </div>

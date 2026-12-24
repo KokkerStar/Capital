@@ -4,7 +4,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { PlanCell } from './PlanCell';
-import { budgetActionLabel, budgetTexts, planCellLabel, texts } from './texts';
+import {
+  budgetActionLabel,
+  budgetTexts,
+  planCellLabel,
+  planTitle,
+  tableRegionLabel,
+  texts,
+} from './texts';
 
 function deleteDb(name: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -95,10 +102,10 @@ describe('BudgetPlanSection (via App)', () => {
     await openPlan(user);
 
     await typeCell(user, 'Wpływ A', 0, '5000');
-    const income = await screen.findByRole('table', { name: 'Wpływy' });
+    const income = await screen.findByRole('rowgroup', { name: 'Wpływy' });
     await expect.poll(() => lastCellText(income, 'Wpływ A')).toBe('5000,00 zł');
     expect(lastCellText(income, budgetTexts.planSectionTotal)).toBe('5000,00 zł');
-    const allocated = screen.getByRole('table', { name: budgetTexts.planToBeAllocated });
+    const allocated = screen.getByRole('rowgroup', { name: budgetTexts.planToBeAllocated });
     expect(norm(rowCells(allocated, budgetTexts.planToBeAllocated)[0]!.textContent)).toBe(
       '5000,00 zł',
     );
@@ -115,10 +122,29 @@ describe('BudgetPlanSection (via App)', () => {
 
     const feb = await typeCell(user, 'Wydatek B', 1, '');
     expect(feb).toHaveValue('');
-    const expense = screen.getByRole('table', { name: 'Wydatki' });
+    const expense = screen.getByRole('rowgroup', { name: 'Wydatki' });
     await expect.poll(() => lastCellText(expense, 'Wydatek B')).toBe('1200,50 zł');
     expect(rowCells(allocated, budgetTexts.planToBeAllocated)[1]!.className).not.toContain(
       'amount-negative',
+    );
+  });
+
+  it('shows one table for the year with four groups in order', async () => {
+    const { user } = await renderBudget();
+    await addCategory(user, 'income', 'Wpływ A');
+    await openPlan(user);
+
+    const table = await screen.findByRole('table', { name: planTitle(YEAR) });
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    const groups = within(table).getAllByRole('rowgroup');
+    const names = ['Wpływy', 'Wydatki', 'Oszczędności', budgetTexts.planToBeAllocated];
+    expect(groups).toHaveLength(4);
+    names.forEach((name, index) => {
+      expect(within(table).getByRole('rowgroup', { name })).toBe(groups[index]);
+    });
+    expect(screen.getByRole('region', { name: tableRegionLabel(planTitle(YEAR)) })).toHaveAttribute(
+      'tabindex',
+      '0',
     );
   });
 
@@ -131,7 +157,7 @@ describe('BudgetPlanSection (via App)', () => {
 
     expect(await screen.findByText(texts.validation.tooManyDecimals)).toBeInTheDocument();
     expect(input).toHaveAttribute('aria-invalid', 'true');
-    const income = screen.getByRole('table', { name: 'Wpływy' });
+    const income = screen.getByRole('rowgroup', { name: 'Wpływy' });
     expect(lastCellText(income, 'Wpływ A')).toBe('0,00 zł');
   });
 
@@ -140,7 +166,7 @@ describe('BudgetPlanSection (via App)', () => {
     await addCategory(user, 'income', 'Wpływ A');
     await openPlan(user);
     await typeCell(user, 'Wpływ A', 0, '100');
-    const income = await screen.findByRole('table', { name: 'Wpływy' });
+    const income = await screen.findByRole('rowgroup', { name: 'Wpływy' });
     await expect.poll(() => lastCellText(income, 'Wpływ A')).toBe('100,00 zł');
 
     await user.click(screen.getByRole('button', { name: budgetTexts.nextYear }));
@@ -156,7 +182,7 @@ describe('BudgetPlanSection (via App)', () => {
     await addCategory(user, 'expense', 'Wydatek B');
     await openPlan(user);
     await typeCell(user, 'Wydatek B', 4, '50');
-    const expense = await screen.findByRole('table', { name: 'Wydatki' });
+    const expense = await screen.findByRole('rowgroup', { name: 'Wydatki' });
     await expect.poll(() => lastCellText(expense, 'Wydatek B')).toBe('50,00 zł');
 
     await user.click(screen.getByRole('button', { name: budgetTexts.tabCategories }));
