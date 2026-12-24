@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addMonths } from '../domain';
@@ -50,6 +50,7 @@ describe('BudgetPlanSection (via App)', () => {
   const createdDbs: string[] = [];
 
   afterEach(async () => {
+    vi.useRealTimers();
     cleanup();
     while (createdDbs.length > 0) {
       await deleteDb(createdDbs.pop()!);
@@ -303,6 +304,52 @@ describe('BudgetPlanSection (via App)', () => {
     expect(lastCellText(saved, 'Wpływ A')).toBe('1035,00 zł');
     expect(lastCellText(saved, 'Wydatek B')).toBe('230,00 zł');
     expect(lastCellText(saved, budgetTexts.planToBeAllocated)).toBe('805,00 zł');
+  });
+
+  it('proposes from actuals of finished months and the plan elsewhere', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(YEAR, 2, 15, 12) });
+    const { user } = await renderBudget();
+    await addCategory(user, 'expense', 'Wydatek B');
+    await openYearEditor(user);
+    for (const month of [0, 1, 2]) {
+      await typeCell(user, 'Wydatek B', month, '100');
+    }
+    const openButton = () =>
+      screen.findByRole('button', { name: planProposalOpenButton(YEAR + 1) });
+    await user.click(await openButton());
+    expect(screen.getByText(planProposalTexts.actualUnavailable)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: planProposalTexts.sourceActual })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: texts.cancelButton }));
+    await user.click(screen.getByRole('button', { name: budgetTexts.tabTransactions }));
+    await user.click(await screen.findByRole('button', { name: budgetTexts.txAdd }));
+    const form = screen.getByRole('group', { name: budgetTexts.txFormAddLegend });
+    await user.click(within(form).getByLabelText(budgetTexts.kindSingular.expense));
+    fireEvent.change(within(form).getByLabelText(budgetTexts.txDateLabel), {
+      target: { value: `${YEAR}-01-10` },
+    });
+    await user.selectOptions(within(form).getByLabelText(budgetTexts.txCategoryLabel), 'Wydatek B');
+    await user.type(within(form).getByLabelText(budgetTexts.txAmountLabel), '150');
+    await user.click(within(form).getByRole('button', { name: texts.saveButton }));
+    await expect.poll(() => document.querySelectorAll('.transaction-item').length).toBe(1);
+
+    await openPlan(user);
+    await user.click(await openButton());
+    const panel = await screen.findByRole('region', { name: planProposalTitle(YEAR + 1) });
+    const table = within(panel).getByRole('table');
+    expect(lastCellText(table, 'Wydatek B')).toBe('300,00 zł');
+    await user.click(within(panel).getByRole('button', { name: planProposalTexts.sourceActual }));
+    expect(lastCellText(table, 'Wydatek B')).toBe('350,00 zł');
+    expect(within(panel).getByText('Z wykonania: styczeń.')).toBeInTheDocument();
+
+    await user.type(within(panel).getByLabelText(planProposalRateLabel('Wydatek B')), '10');
+    await user.click(within(panel).getByRole('button', { name: planProposalSaveButton(YEAR + 1) }));
+    const saved = await screen.findByRole('table', { name: planTitle(YEAR + 1) });
+    expect(
+      rowCells(saved, 'Wydatek B')
+        .slice(0, 4)
+        .map((cell) => norm(cell.textContent)),
+    ).toEqual(['165,00 zł', '110,00 zł', '110,00 zł', '0,00 zł']);
   });
 
   it('returns from the proposal without changes and focuses its button', async () => {

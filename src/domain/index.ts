@@ -98,6 +98,7 @@ export {
   type MonthArray,
   type PlanTotals,
 } from './budget/plan';
+export { buildActualPlanSource, type ActualPlanSource } from './budget/actualSource';
 export {
   applyRateBp,
   buildPlanProposal,
