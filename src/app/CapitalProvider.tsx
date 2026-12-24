@@ -221,6 +221,13 @@ export function CapitalProvider({
         }
         return result;
       },
+      async setBudgetCategoryLink(id, link) {
+        const result = await rawService.setBudgetCategoryLink(id, link);
+        if (result.ok) {
+          bump();
+        }
+        return result;
+      },
       async moveBudgetCategory(id, direction) {
         await rawService.moveBudgetCategory(id, direction);
         bump();

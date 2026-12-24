@@ -1085,4 +1085,94 @@ describe('capitalService', () => {
       ]);
     });
   });
+
+  describe('budget category capital link', () => {
+    async function setup() {
+      const classes = await service.listAssetClasses();
+      const classA = classes[0]!;
+      const classB = classes[1]!;
+      const holding = await service.createHolding({ assetClassId: classA.id, name: 'Pozycja A' });
+      if (!holding.ok) throw new Error('setup');
+      const savings = await service.createBudgetCategory({
+        kind: 'savings',
+        name: 'Oszczędność C',
+      });
+      if (!savings.ok) throw new Error('setup');
+      return { classA, classB, holding: holding.value, savings: savings.value };
+    }
+
+    it('links to a holding, then to a class, keeping exactly one field', async () => {
+      const { classB, holding, savings } = await setup();
+
+      const toHolding = await service.setBudgetCategoryLink(savings.id, { holdingId: holding.id });
+      expect(toHolding.ok).toBe(true);
+      if (!toHolding.ok) return;
+      expect(toHolding.value.linkedHoldingId).toBe(holding.id);
+      expect('linkedAssetClassId' in toHolding.value).toBe(false);
+      expect(toHolding.value.updatedAt > savings.updatedAt).toBe(true);
+
+      const toClass = await service.setBudgetCategoryLink(savings.id, { assetClassId: classB.id });
+      expect(toClass.ok).toBe(true);
+      if (!toClass.ok) return;
+      expect(toClass.value.linkedAssetClassId).toBe(classB.id);
+      expect('linkedHoldingId' in toClass.value).toBe(false);
+    });
+
+    it('removes both fields with null', async () => {
+      const { holding, savings } = await setup();
+      await service.setBudgetCategoryLink(savings.id, { holdingId: holding.id });
+
+      const cleared = await service.setBudgetCategoryLink(savings.id, null);
+
+      expect(cleared.ok).toBe(true);
+      if (!cleared.ok) return;
+      expect('linkedHoldingId' in cleared.value).toBe(false);
+      expect('linkedAssetClassId' in cleared.value).toBe(false);
+    });
+
+    it('rejects non-savings categories with kindMismatch', async () => {
+      const { classA } = await setup();
+      const expense = await service.createBudgetCategory({ kind: 'expense', name: 'Wydatek B' });
+      if (!expense.ok) throw new Error('setup');
+
+      expect(
+        await service.setBudgetCategoryLink(expense.value.id, { assetClassId: classA.id }),
+      ).toEqual({ ok: false, error: [{ field: 'kind', code: 'kindMismatch' }] });
+    });
+
+    it('rejects missing and archived targets but allows re-saving the current archived one', async () => {
+      const { classB, holding, savings } = await setup();
+      const required = { ok: false, error: [{ field: 'link', code: 'required' }] };
+
+      expect(await service.setBudgetCategoryLink(savings.id, { holdingId: 'missing' })).toEqual(
+        required,
+      );
+      await service.setAssetClassArchived(classB.id, true);
+      expect(await service.setBudgetCategoryLink(savings.id, { assetClassId: classB.id })).toEqual(
+        required,
+      );
+
+      await service.setBudgetCategoryLink(savings.id, { holdingId: holding.id });
+      await service.setHoldingArchived(holding.id, true);
+      const again = await service.setBudgetCategoryLink(savings.id, { holdingId: holding.id });
+      expect(again.ok).toBe(true);
+    });
+
+    it('throws NotFoundError for a missing category', async () => {
+      await expect(service.setBudgetCategoryLink('missing', null)).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+    });
+
+    it('keeps the link after rename and archive', async () => {
+      const { holding, savings } = await setup();
+      await service.setBudgetCategoryLink(savings.id, { holdingId: holding.id });
+
+      const renamed = await service.renameBudgetCategory(savings.id, 'Oszczędność D');
+      const archived = await service.setBudgetCategoryArchived(savings.id, true);
+
+      expect(renamed.ok && renamed.value.linkedHoldingId).toBe(holding.id);
+      expect(archived.ok && archived.value.linkedHoldingId).toBe(holding.id);
+    });
+  });
 });
