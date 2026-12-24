@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CapitalService } from '../app';
 import { App } from './App';
-import { texts } from './texts';
+import { budgetTexts, texts } from './texts';
 
 const { serviceOverrides, listValuationsSpy } = vi.hoisted(() => ({
   serviceOverrides: {
@@ -323,5 +323,58 @@ describe('ClassesScreen', () => {
 
     expect(listValuationsSpy).toHaveBeenCalledTimes(1);
     expect(listValuationsSpy.mock.calls[0]?.[0]).toBeUndefined();
+  });
+
+  it('shows budget contributions next to linked holdings and classes', async () => {
+    const user = userEvent.setup();
+    await renderClassesView(user, nextDbName());
+    const stocks = await screen.findByRole('region', { name: 'Akcje' });
+    await user.type(within(stocks).getByLabelText(texts.holdingNameLabel), 'Pozycja A');
+    await user.click(within(stocks).getByRole('button', { name: texts.addHoldingButton }));
+    await within(stocks).findByText('Pozycja A');
+
+    await user.click(screen.getByRole('button', { name: texts.navBudget }));
+    const savings = await screen.findByRole('region', { name: budgetTexts.kindTitles.savings });
+    const link = async (category: string, target: string) => {
+      await user.type(within(savings).getByLabelText(budgetTexts.newCategoryLabel), category);
+      await user.click(within(savings).getByRole('button', { name: budgetTexts.addButton }));
+      await within(savings).findByText(category);
+      await user.click(
+        within(savings).getByRole('button', {
+          name: `${budgetTexts.linkActionLabel}: ${category}`,
+        }),
+      );
+      await user.selectOptions(within(savings).getByLabelText(budgetTexts.linkLabel), target);
+      await user.click(within(savings).getByRole('button', { name: texts.saveButton }));
+      await within(savings).findByText(`${budgetTexts.linkPrefix} ${target}`);
+    };
+    await link('Oszczędność C', 'Pozycja A (Akcje)');
+    await link('Oszczędność D', 'Obligacje');
+
+    await user.click(screen.getByRole('button', { name: budgetTexts.tabTransactions }));
+    const addSaving = async (category: string, amount: string) => {
+      await user.click(await screen.findByRole('button', { name: budgetTexts.txAdd }));
+      const form = screen.getByRole('group', { name: budgetTexts.txFormAddLegend });
+      await user.click(within(form).getByLabelText(budgetTexts.kindSingular.savings));
+      await user.selectOptions(within(form).getByLabelText(budgetTexts.txCategoryLabel), category);
+      await user.type(within(form).getByLabelText(budgetTexts.txAmountLabel), amount);
+      await user.click(within(form).getByRole('button', { name: texts.saveButton }));
+      await screen.findByRole('button', { name: budgetTexts.txAdd });
+    };
+    await addSaving('Oszczędność C', '500');
+    await addSaving('Oszczędność D', '300');
+
+    await user.click(screen.getByRole('button', { name: texts.navClasses }));
+    const stocksAgain = await screen.findByRole('region', { name: 'Akcje' });
+    const norm = (el: HTMLElement) => (el.textContent ?? '').replace(/\s/g, ' ');
+    const texts500 = await within(stocksAgain).findAllByText(/Wpłaty z budżetu:/);
+    expect(texts500.map(norm)).toEqual([
+      'Wpłaty z budżetu: 500,00 zł',
+      'Wpłaty z budżetu: 500,00 zł',
+    ]);
+    const bonds = screen.getByRole('region', { name: 'Obligacje' });
+    expect(norm(within(bonds).getByText(/Wpłaty z budżetu:/))).toBe('Wpłaty z budżetu: 300,00 zł');
+    const cash = screen.getByRole('region', { name: 'Gotówka' });
+    expect(within(cash).queryByText(/Wpłaty z budżetu:/)).toBeNull();
   });
 });

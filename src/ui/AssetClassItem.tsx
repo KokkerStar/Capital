@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type JSX } from 'react';
 import {
+  BASE_CURRENCY,
   err,
+  formatMoney,
   type AssetClass,
   type AssetClassInput,
   type Holding,
@@ -10,12 +12,15 @@ import type { CommandResult } from '../app';
 import { AssetClassForm } from './AssetClassForm';
 import { HoldingForm } from './HoldingForm';
 import { HoldingItem } from './HoldingItem';
-import { itemLabel, texts } from './texts';
+import { contributionsText, itemLabel, texts } from './texts';
 
 interface AssetClassItemProps {
   assetClass: AssetClass;
   holdings: Holding[];
   latestByHolding: ReadonlyMap<string, Valuation>;
+  /** Wpłaty z budżetu na klasę (D20). */
+  contributionMinor?: number;
+  contributionsByHolding?: ReadonlyMap<string, number>;
   onUpdateClass: (id: string, input: AssetClassInput) => Promise<CommandResult<AssetClass>>;
   onArchiveClass: (id: string) => Promise<void>;
   onCreateHolding: (input: {
@@ -34,6 +39,8 @@ export function AssetClassItem({
   assetClass,
   holdings,
   latestByHolding,
+  contributionMinor,
+  contributionsByHolding,
   onUpdateClass,
   onArchiveClass,
   onCreateHolding,
@@ -160,6 +167,11 @@ export function AssetClassItem({
       ) : null}
 
       <div className="class-card-body">
+        {contributionMinor !== undefined && contributionMinor > 0 ? (
+          <p className="capital-contributions">
+            {contributionsText(formatMoney(contributionMinor, BASE_CURRENCY))}
+          </p>
+        ) : null}
         {holdings.length === 0 ? (
           <p className="empty-hint">{texts.emptyHoldings}</p>
         ) : (
@@ -169,6 +181,7 @@ export function AssetClassItem({
                 key={holding.id}
                 holding={holding}
                 latest={latestByHolding.get(holding.id)}
+                contributionMinor={contributionsByHolding?.get(holding.id)}
                 onUpdate={onUpdateHolding}
                 onArchive={onArchiveHolding}
               />

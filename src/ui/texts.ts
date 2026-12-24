@@ -416,3 +416,7 @@ export function transactionActionLabel(
   const prefix = action === 'edit' ? texts.editButton : texts.deleteButton;
   return `${prefix}: ${formattedDate}, ${categoryName}, ${formattedAmount}`;
 }
+
+export function contributionsText(formattedAmount: string): string {
+  return `${budgetTexts.contributions} ${formattedAmount}`;
+}
