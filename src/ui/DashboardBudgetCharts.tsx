@@ -47,6 +47,7 @@ export function DashboardBudgetCharts(): JSX.Element | null {
       />
       <BudgetCategoriesCard
         sections={view.sections}
+        slicesBy={view.slicesBy}
         title={`${budgetTexts.dashMainCategoriesTitle} ${year}`}
       />
     </div>

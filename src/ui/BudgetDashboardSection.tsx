@@ -241,7 +241,7 @@ export function BudgetDashboardSection({
 
       <BudgetCapitalCard onGoToClasses={onGoToClasses} />
       <BudgetMonthsCard year={view.year} months={view.months} />
-      <BudgetCategoriesCard sections={view.sections} />
+      <BudgetCategoriesCard sections={view.sections} slicesBy={view.slicesBy} />
 
       {view.sections.map((section) => (
         <SectionTable key={section.kind} section={section} />

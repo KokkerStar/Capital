@@ -97,7 +97,7 @@ describe('BudgetTransactionsSection (via App)', () => {
     user: User,
     values: { date: string; kind: Kind; category: string; amount: string },
   ): Promise<void> {
-    await user.click(screen.getByRole('button', { name: budgetTexts.txAdd }));
+    await user.click(await screen.findByRole('button', { name: budgetTexts.txAdd }));
     await fillForm(user, values);
     await user.click(screen.getByRole('button', { name: texts.saveButton }));
     await screen.findByRole('button', { name: budgetTexts.txAdd });

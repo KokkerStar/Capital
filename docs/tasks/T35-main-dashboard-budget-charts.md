@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zlecone wprost przez Człowieka 2026-12-24. Wdrożenie w tym samym PR.
+`done` · PR #62 zmergowany 2026-12-24 (`9e81c07`).
 
 ## Cel
 

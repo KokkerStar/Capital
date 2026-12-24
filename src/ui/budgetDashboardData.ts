@@ -51,7 +51,7 @@ export interface DashboardSection {
   remainingMinor: number;
   excessMinor: number;
   toPlanMinor: number;
-  /** Wykonanie: 5 największych kategorii i „Pozostałe”. */
+  /** 5 największych kategorii i „Pozostałe”, liczone wg `slicesBy`. */
   slices: DashboardSlice[];
 }
 
@@ -60,6 +60,8 @@ export interface BudgetDashboard {
   savingsRateBp: number | null;
   days: { total: number; elapsed: number };
   sections: DashboardSection[];
+  /** Bez wykonania w okresie pierścienie pokazują podział planu (D38). */
+  slicesBy: 'tracked' | 'budget';
   year: number;
   /** Cały rok, niezależnie od wybranego miesiąca. */
   months: MonthlyAmounts[];
@@ -86,6 +88,8 @@ export function buildBudgetDashboard(input: {
   const year = period.kind === 'year' ? period.year : Number(period.month.slice(0, 4));
   const totals = periodTotals(transactions, period, shift);
 
+  const slicesBy = performance.some((row) => row.trackedMinor > 0) ? 'tracked' : 'budget';
+
   const sections = KINDS.map<DashboardSection>((kind) => {
     const rows = sortByPerformance(
       performance.filter(
@@ -111,7 +115,7 @@ export function buildBudgetDashboard(input: {
       remainingMinor: sumMinor(rows.map((r) => r.remainingMinor)),
       excessMinor: sumMinor(rows.map((r) => r.excessMinor)),
       toPlanMinor: budgetMinor - trackedMinor,
-      slices: topCategories(rows, kind).map((slice, index) => ({
+      slices: topCategories(rows, kind, { by: slicesBy }).map((slice, index) => ({
         id: slice.categoryId,
         label:
           slice.categoryId === 'other'
@@ -128,6 +132,7 @@ export function buildBudgetDashboard(input: {
     savingsRateBp: savingsRateBp(totals, settings.savingsRateMode),
     days: periodDays(period, today),
     sections,
+    slicesBy,
     year,
     months: monthlyPerformance({ categories, planEntries, transactions, year, shift }),
   };
