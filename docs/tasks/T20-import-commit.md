@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-24 (razem z D23) · plan: [`T20-import-commit.plan.md`](T20-import-commit.plan.md)
+`done` · zmergowane w PR #43 (2026-12-24) · plan: [`T20-import-commit.plan.md`](T20-import-commit.plan.md)
 
 ## Cel
 
