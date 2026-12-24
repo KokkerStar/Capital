@@ -162,4 +162,34 @@ describe('buildBudgetDashboard', () => {
     expect(names).toContainEqual(['Wydatek Z', true]);
     expect(names.map(([n]) => n)).not.toContain('Wydatek Y');
   });
+
+  it('splits a kind into five shades and a gray rest that add up to its total', () => {
+    const many = Array.from({ length: 7 }, (_, i) => cat(`W${i + 1}`, 'expense', i));
+    const view = build({
+      categories: many,
+      planEntries: [],
+      transactions: many.map((c, i) => tx('2026-12-02', 'expense', c.id, 700 - i * 100)),
+    });
+
+    const expense = view.sections[1]!;
+    expect(expense.slices.map((s) => [s.label, s.amountMinor, s.color])).toEqual([
+      ['W1', 700, 'var(--chart-expense-1)'],
+      ['W2', 600, 'var(--chart-expense-2)'],
+      ['W3', 500, 'var(--chart-expense-3)'],
+      ['W4', 400, 'var(--chart-expense-4)'],
+      ['W5', 300, 'var(--chart-expense-5)'],
+      ['Pozostałe', 300, 'var(--chart-other)'],
+    ]);
+    expect(expense.slices.reduce((sum, s) => sum + s.amountMinor, 0)).toBe(expense.trackedMinor);
+    expect(view.sections[0]!.slices).toEqual([]);
+  });
+
+  it('keeps the months of the whole year when the period is one month', () => {
+    const month = build({ period: { kind: 'month', month: '2026-03' } });
+    const year = build({ period: { kind: 'year', year: 2026 } });
+
+    expect(month.year).toBe(2026);
+    expect(month.months).toEqual(year.months);
+    expect(month.months[11]!.tracked.expense).toBe(140_000);
+  });
 });

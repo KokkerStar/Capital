@@ -1,11 +1,13 @@
 import {
   categoryPerformance,
+  monthlyPerformance,
   periodDays,
   periodTotals,
   ratioBp,
   savingsRateBp,
   sortByPerformance,
   sumMinor,
+  topCategories,
   type BudgetCategory,
   type BudgetKind,
   type BudgetPeriod,
@@ -13,6 +15,7 @@ import {
   type BudgetSettings,
   type CategoryPerformance,
   type IsoDate,
+  type MonthlyAmounts,
   type PeriodTotals,
   type Transaction,
 } from '../domain';
@@ -27,6 +30,18 @@ export interface DashboardRow extends CategoryPerformance {
   toPlanMinor: number;
 }
 
+export interface DashboardSlice {
+  id: string;
+  label: string;
+  amountMinor: number;
+  color: string;
+}
+
+/** Odcień rodzaju dla kolejnych kategorii; „Pozostałe” są szare (D36). */
+function sliceColor(kind: BudgetKind, id: string, index: number): string {
+  return id === 'other' ? 'var(--chart-other)' : `var(--chart-${kind}-${index + 1})`;
+}
+
 export interface DashboardSection {
   kind: BudgetKind;
   rows: DashboardRow[];
@@ -36,6 +51,8 @@ export interface DashboardSection {
   remainingMinor: number;
   excessMinor: number;
   toPlanMinor: number;
+  /** Wykonanie: 5 największych kategorii i „Pozostałe”. */
+  slices: DashboardSlice[];
 }
 
 export interface BudgetDashboard {
@@ -43,6 +60,9 @@ export interface BudgetDashboard {
   savingsRateBp: number | null;
   days: { total: number; elapsed: number };
   sections: DashboardSection[];
+  year: number;
+  /** Cały rok, niezależnie od wybranego miesiąca. */
+  months: MonthlyAmounts[];
 }
 
 export function buildBudgetDashboard(input: {
@@ -63,6 +83,7 @@ export function buildBudgetDashboard(input: {
     period,
     shift,
   });
+  const year = period.kind === 'year' ? period.year : Number(period.month.slice(0, 4));
   const totals = periodTotals(transactions, period, shift);
 
   const sections = KINDS.map<DashboardSection>((kind) => {
@@ -90,6 +111,15 @@ export function buildBudgetDashboard(input: {
       remainingMinor: sumMinor(rows.map((r) => r.remainingMinor)),
       excessMinor: sumMinor(rows.map((r) => r.excessMinor)),
       toPlanMinor: budgetMinor - trackedMinor,
+      slices: topCategories(rows, kind).map((slice, index) => ({
+        id: slice.categoryId,
+        label:
+          slice.categoryId === 'other'
+            ? budgetTexts.dashOther
+            : (categoryById.get(slice.categoryId)?.name ?? budgetTexts.txUnknownCategory),
+        amountMinor: slice.amountMinor,
+        color: sliceColor(kind, slice.categoryId, index),
+      })),
     };
   });
 
@@ -98,5 +128,7 @@ export function buildBudgetDashboard(input: {
     savingsRateBp: savingsRateBp(totals, settings.savingsRateMode),
     days: periodDays(period, today),
     sections,
+    year,
+    months: monthlyPerformance({ categories, planEntries, transactions, year, shift }),
   };
 }

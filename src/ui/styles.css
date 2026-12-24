@@ -30,7 +30,27 @@
   --dot-ring: rgba(15, 23, 42, 0.15);
   --focus-glow: rgba(0, 113, 227, 0.2);
   --page-glow: none;
-  /* Sloty 1–5 palety wykresów (T17); ciemne stopnie w motywie ciemnym */
+  /* Wykresy budżetu (T34, D36): kolor rodzaju i jego odcienie od największej kategorii */
+  --chart-income: #15a862;
+  --chart-income-1: #005d32;
+  --chart-income-2: #007a44;
+  --chart-income-3: #069957;
+  --chart-income-4: #37b671;
+  --chart-income-5: #50cb85;
+  --chart-expense: #bd0468;
+  --chart-expense-1: #8e004d;
+  --chart-expense-2: #b90266;
+  --chart-expense-3: #da3380;
+  --chart-expense-4: #fa549b;
+  --chart-expense-5: #ff89b4;
+  --chart-savings: #3384f0;
+  --chart-savings-1: #00499c;
+  --chart-savings-2: #0261ca;
+  --chart-savings-3: #2c7de9;
+  --chart-savings-4: #549bfd;
+  --chart-savings-5: #83b6fe;
+  --chart-other: #a1a1a6;
+  --chart-plan-mix: 28%;
   --focus-ring: #0071e3;
   --radius: 16px;
   --radius-sm: 10px;
@@ -1924,6 +1944,26 @@ h3 {
   --shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.28);
   --shadow-md: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 16px 40px rgba(0, 0, 0, 0.4);
   --material: rgba(11, 18, 32, 0.72);
+  --chart-income: #28b76d;
+  --chart-income-1: #6fe79f;
+  --chart-income-2: #4bc680;
+  --chart-income-3: #1ea662;
+  --chart-income-4: #05844b;
+  --chart-income-5: #016739;
+  --chart-expense: #cb2174;
+  --chart-expense-1: #ffb1ca;
+  --chart-expense-2: #fe76aa;
+  --chart-expense-3: #e8428c;
+  --chart-expense-4: #c4156e;
+  --chart-expense-5: #9c0055;
+  --chart-savings: #4091fd;
+  --chart-savings-1: #aacdfe;
+  --chart-savings-2: #72acff;
+  --chart-savings-3: #398af7;
+  --chart-savings-4: #146bd4;
+  --chart-savings-5: #0051ac;
+  --chart-other: #6b778c;
+  --chart-plan-mix: 34%;
   --page-glow:
     radial-gradient(1100px 520px at 15% -10%, rgba(51, 140, 237, 0.14), transparent 70%),
     radial-gradient(900px 480px at 100% 0%, rgba(152, 135, 239, 0.08), transparent 70%);
@@ -3059,5 +3099,166 @@ h3 {
   .plan-proposal td .plan-cell-error {
     width: 4.75rem;
     font-size: 0.75rem;
+  }
+}
+
+/* Wykresy budżetu na pulpicie (T34, D36) */
+.budget-dashboard h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.months-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.625rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.months-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.months-chart {
+  height: 240px;
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+}
+
+.months-tooltip {
+  padding: 0.625rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.months-tooltip table {
+  border-collapse: collapse;
+}
+
+.months-tooltip caption {
+  font-weight: 600;
+  text-align: left;
+}
+
+.months-tooltip th,
+.months-tooltip td {
+  padding: 0.125rem 0 0.125rem 0.75rem;
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.months-tooltip th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.months-tooltip thead th {
+  color: var(--text-muted);
+}
+
+.months-tooltip .color-dot {
+  display: inline-block;
+  margin-right: 0.375rem;
+}
+
+.category-charts-switch {
+  display: none;
+}
+
+.category-charts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.75rem;
+  margin-top: 1rem;
+}
+
+.category-chart h4 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.category-chart-total {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.category-chart-plot {
+  width: 160px;
+  height: 160px;
+  margin: 0.75rem auto;
+}
+
+.category-legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.category-legend li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+
+.category-legend-name {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .category-charts-switch {
+    display: block;
+    margin-top: 0.75rem;
+  }
+
+  .category-charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .category-chart:not([data-selected]) {
+    display: none;
+  }
+
+  .category-legend {
+    font-size: 0.9375rem;
+  }
+}
+
+/* Dymek nie mieści się obok palca, więc na telefonie zajmuje miejsce legendy nad wykresem */
+@media (max-width: 600px) {
+  .months-chart .recharts-tooltip-wrapper {
+    inset: auto -0.75rem 100% !important;
+    transform: none !important;
+  }
+
+  .months-tooltip {
+    padding: 0.5rem 0.625rem;
+    font-size: 0.75rem;
+  }
+
+  .months-tooltip table {
+    width: 100%;
+  }
+
+  .months-tooltip th,
+  .months-tooltip td {
+    padding-left: 0.375rem;
   }
 }

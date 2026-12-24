@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · Człowiek wybrał wariant A (procent na grupę + korekta kategorii) 2026-12-24. Wdrożenie w tym samym PR #60.
+`done` · PR #60 zmergowany 2026-12-24 (`b76175c`). Człowiek wybrał wariant A (procent na grupę + korekta kategorii).
 
 ## Cel
 

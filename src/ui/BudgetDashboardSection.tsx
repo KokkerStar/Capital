@@ -14,6 +14,8 @@ import {
   type BudgetPeriod,
 } from '../domain';
 import { BudgetCapitalCard } from './BudgetCapitalCard';
+import { BudgetCategoriesCard } from './BudgetCategoriesCard';
+import { BudgetMonthsCard } from './BudgetMonthsCard';
 import { buildBudgetDashboard, type DashboardSection } from './budgetDashboardData';
 import { budgetTexts, periodNoteText, tableRegionLabel } from './texts';
 
@@ -238,6 +240,8 @@ export function BudgetDashboardSection({
       </dl>
 
       <BudgetCapitalCard onGoToClasses={onGoToClasses} />
+      <BudgetMonthsCard year={view.year} months={view.months} />
+      <BudgetCategoriesCard sections={view.sections} />
 
       {view.sections.map((section) => (
         <SectionTable key={section.kind} section={section} />
