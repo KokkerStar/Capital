@@ -1059,7 +1059,9 @@ input[type='checkbox']:focus-visible {
 }
 
 .plan-table {
-  border-collapse: collapse;
+  /* `collapse` gubi krawędzie przyklejonych komórek przy przewijaniu */
+  border-collapse: separate;
+  border-spacing: 0;
   min-width: 100%;
   font-size: 0.875rem;
 }
@@ -2068,8 +2070,8 @@ h3 {
 .budget-category-item .action-group,
 .transaction-item .action-group,
 .holding-row .action-group {
-  flex-wrap: nowrap;
   flex-shrink: 0;
+  max-width: 100%;
   gap: 0;
 }
 
@@ -2235,7 +2237,7 @@ h3 {
 }
 
 .app {
-  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  padding-bottom: calc(7rem + env(safe-area-inset-bottom));
   padding-left: calc(1.25rem + env(safe-area-inset-left));
   padding-right: calc(1.25rem + env(safe-area-inset-right));
 }
@@ -2243,6 +2245,93 @@ h3 {
 /* Przycisk to inline-flex: spacja na początku reszty etykiety musi zostać */
 .nav-label-rest {
   white-space: pre;
+}
+
+/* Plan: przełączniki zakresu i trybu (T26, D29) */
+.plan-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.plan-toolbar .plan-year-bar {
+  margin: 0;
+}
+
+.segmented {
+  display: flex;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  background: var(--segment-bg);
+  border-radius: var(--radius-sm);
+}
+
+.segmented-btn {
+  flex: 1 1 auto;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--text);
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.segmented-btn:hover {
+  background: var(--segment-hover);
+}
+
+.segmented-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.segmented-btn[aria-pressed='true'] {
+  font-weight: 600;
+  background: var(--segment-active);
+  box-shadow: var(--segment-shadow);
+}
+
+.plan-table .plan-amount-zero {
+  color: var(--text-muted);
+}
+
+/* Jeden miesiąc: dwie kolumny na całą szerokość, bez przewijania w bok */
+.plan-month {
+  max-width: 36rem;
+}
+
+.plan-month .plan-table {
+  width: 100%;
+}
+
+.plan-month .plan-sticky {
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  box-shadow: none;
+}
+
+.plan-month .plan-table th,
+.plan-month .plan-table td {
+  padding: 0.625rem 0.75rem;
+}
+
+.plan-month .plan-table td:has(> .plan-cell) {
+  padding-block: 0.375rem;
+}
+
+.plan-month .plan-cell-error {
+  margin-left: auto;
+}
+
+.tab-icon {
+  display: none;
 }
 
 /* Usuwanie z potwierdzeniem w miejscu (T25, D28) */
@@ -2355,10 +2444,70 @@ h3 {
     display: none;
   }
 
-  /* Węższe zakładki: następna wystaje zza krawędzi i podpowiada przewijanie */
+  /* Komplet zakładek mieści się od 320 px; przewijanie zostaje dla dużej czcionki */
+  .budget-tabs {
+    gap: 0;
+    padding: 0.1875rem;
+  }
+
   .budget-tabs .nav-btn {
+    flex: 1 0 auto;
     height: 2.25rem;
-    padding: 0 0.625rem;
+    padding: 0 0.1875rem;
+    font-size: clamp(0.75rem, 3.6vw, 0.875rem);
+    letter-spacing: -0.01em;
+  }
+
+  .tab-label {
+    display: none;
+  }
+
+  .tab-icon {
+    display: inline-flex;
+  }
+
+  .plan-toolbar {
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .plan-toolbar .segmented-btn {
+    padding: 0 clamp(0.375rem, calc(7vw - 1rem), 0.625rem);
+    font-size: 0.8125rem;
+  }
+
+  .plan-toolbar .plan-year-bar {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  /* Tabela przewijana: obok nazw mieszczą się równo dwie kolumny, a przewijanie
+     zatrzymuje się na ich krawędzi, więc kwota nie zostaje ucięta w połowie. */
+  .plan-table-wrapper:not(.plan-month) {
+    --name-column: 8.25rem;
+    --plan-input-width: 5.25rem;
+    --plan-input-extra: 1.25ch;
+    container-type: inline-size;
+    scroll-padding-left: var(--name-column);
+    scroll-snap-type: x mandatory;
+  }
+
+  .plan-table-wrapper:not(.plan-month) .plan-table {
+    font-size: 0.8125rem;
+  }
+
+  .plan-table-wrapper:not(.plan-month) .plan-input {
+    padding: 0 0.25rem;
+  }
+
+  .plan-table-wrapper:not(.plan-month) th[scope='col']:not(.plan-sticky) {
+    min-width: calc((100cqw - var(--name-column)) / 2);
+    scroll-snap-align: start;
+  }
+
+  .plan-table-wrapper:not(.plan-month) :is(th, td):not(.plan-sticky) {
+    padding-right: 0.25rem;
+    padding-left: 0.25rem;
   }
 
   .budget-kind {

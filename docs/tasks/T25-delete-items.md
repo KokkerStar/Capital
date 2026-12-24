@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-24 · plan: [`T25-delete-items.plan.md`](T25-delete-items.plan.md). Wdrożenie po T24, bo używa `IconButton`.
+`done` · zaakceptowane przez Człowieka 2026-12-24 · PR #51 zmergowany 2026-12-24 · plan: [`T25-delete-items.plan.md`](T25-delete-items.plan.md). Wdrożenie po T24, bo używa `IconButton`.
 
 ## Cel
 

@@ -290,6 +290,13 @@ export const budgetTexts = {
   planYearLabel: 'Rok planu',
   previousYear: 'Poprzedni rok',
   nextYear: 'Następny rok',
+  planMonthLabel: 'Miesiąc planu',
+  planRangeLabel: 'Zakres planu',
+  planRangeMonth: 'Miesiąc',
+  planRangeYear: 'Cały rok',
+  planModeLabel: 'Tryb planu',
+  planModeView: 'Podgląd',
+  planModeEdit: 'Edycja',
   planCategoryHeader: 'Kategoria',
   planTotalHeader: 'Suma',
   planSectionTotal: 'Razem',
@@ -347,7 +354,7 @@ export const budgetTexts = {
     detailsTooLong: 'Opis może mieć najwyżej 500 znaków.',
   },
   linkPrefix: 'Powiązanie:',
-  linkNone: 'Bez powiązania z kapitałem',
+  linkNone: 'Bez powiązania',
   linkActionLabel: 'Powiąż z kapitałem',
   linkLabel: 'Powiązanie z kapitałem',
   linkNoneOption: 'Brak',
@@ -468,6 +475,10 @@ export function assetClassInUseText(usage: { holdings: number; linkedCategories:
 
 export function planTitle(year: number): string {
   return `${budgetTexts.tabPlan} ${year}`;
+}
+
+export function planMonthTitle(month: string): string {
+  return `${budgetTexts.tabPlan}: ${monthLabel(month)}`;
 }
 
 /** Nazwa przewijanego kontenera tabeli, inna niż nazwa samej tabeli. */

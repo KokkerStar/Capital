@@ -5,6 +5,7 @@ import { BudgetImportSection } from './BudgetImportSection';
 import { BudgetPlanSection } from './BudgetPlanSection';
 import { BudgetSettingsForm } from './BudgetSettingsForm';
 import { BudgetTransactionsSection } from './BudgetTransactionsSection';
+import { Icon } from './icons';
 import { budgetTexts, importTexts } from './texts';
 
 type BudgetTab = 'dashboard' | 'categories' | 'plan' | 'transactions' | 'import' | 'settings';
@@ -32,6 +33,8 @@ export function BudgetScreen(): JSX.Element {
             key={item.tab}
             type="button"
             className={`nav-btn${tab === item.tab ? ' nav-btn-active' : ''}`}
+            aria-label={item.label}
+            title={item.tab === 'settings' ? item.label : undefined}
             aria-pressed={tab === item.tab}
             onClick={(event) => {
               setTab(item.tab);
@@ -39,7 +42,17 @@ export function BudgetScreen(): JSX.Element {
               event.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
             }}
           >
-            {item.label}
+            {item.tab === 'settings' ? (
+              // Na wąskim ekranie sama ikonka, żeby wszystkie zakładki były widoczne (D29).
+              <>
+                <span className="tab-icon">
+                  <Icon name="settings" />
+                </span>
+                <span className="tab-label">{item.label}</span>
+              </>
+            ) : (
+              item.label
+            )}
           </button>
         ))}
       </div>
