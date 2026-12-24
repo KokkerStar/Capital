@@ -9,6 +9,7 @@ import {
 } from '../domain';
 import type { CommandResult } from '../app';
 import { HoldingForm } from './HoldingForm';
+import { IconButton } from './IconButton';
 import {
   contributionsText,
   holdingValuationsLabel,
@@ -139,28 +140,24 @@ export function HoldingItem({
             >
               {texts.valuationsButton}
             </button>
-            <button
+            <IconButton
               ref={editButtonRef}
-              type="button"
-              className="btn btn-ghost"
-              aria-label={itemLabel('edit', 'holding', holding.name)}
+              icon="edit"
+              title={texts.editButton}
+              label={itemLabel('edit', 'holding', holding.name)}
               onClick={() => {
                 setCommandFailed(false);
                 setIsEditing(true);
               }}
-            >
-              {texts.editButton}
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-danger"
-              aria-label={itemLabel('archive', 'holding', holding.name)}
+            />
+            <IconButton
+              icon="archive"
+              title={texts.archiveButton}
+              label={itemLabel('archive', 'holding', holding.name)}
               onClick={() => {
                 void handleArchive();
               }}
-            >
-              {texts.archiveButton}
-            </button>
+            />
           </div>
         </div>
       )}

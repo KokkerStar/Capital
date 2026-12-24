@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent, type JSX } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent, type JSX } from 'react';
 import { useAssetClasses, useBudgetCategories, useCapitalService, useHoldings } from '../app';
 import {
   categoryLink,
@@ -9,6 +9,7 @@ import {
   type Holding,
 } from '../domain';
 import { linkLabel, linkOptions, linkToValue, valueToLink } from './capitalLinkData';
+import { IconButton } from './IconButton';
 import { budgetActionLabel, budgetTexts, budgetValidationMessage, texts } from './texts';
 
 interface CapitalTargets {
@@ -243,12 +244,32 @@ function CategoryRow({
   const [editing, setEditing] = useState(false);
   const [linking, setLinking] = useState(false);
   const [failed, setFailed] = useState(false);
+  const upRef = useRef<HTMLButtonElement>(null);
+  const downRef = useRef<HTMLButtonElement>(null);
+  const movedRef = useRef<'up' | 'down' | null>(null);
+
+  // Przestawienie wiersza w DOM gubi fokus; na skraju listy przechodzi na drugą strzałkę (D27).
+  useLayoutEffect(() => {
+    const moved = movedRef.current;
+    if (moved === null) {
+      return;
+    }
+    movedRef.current = null;
+    const [used, other] = moved === 'up' ? [upRef, downRef] : [downRef, upRef];
+    (used.current?.disabled ? other : used).current?.focus();
+  }, [category.order]);
+
+  async function move(direction: 'up' | 'down'): Promise<void> {
+    movedRef.current = direction;
+    await service.moveBudgetCategory(category.id, direction);
+  }
 
   async function run(action: () => Promise<unknown>): Promise<void> {
     setFailed(false);
     try {
       await action();
     } catch {
+      movedRef.current = null;
       setFailed(true);
     }
   }
@@ -293,56 +314,48 @@ function CategoryRow({
       {targets ? (
         <span className="budget-category-label">
           <span className="budget-category-name">{category.name}</span>
-          <span className="budget-link">{linkText(category, targets)}</span>
+          <button
+            type="button"
+            className="budget-link budget-link-btn"
+            aria-label={`${budgetTexts.linkActionLabel}: ${category.name}`}
+            title={budgetTexts.linkActionLabel}
+            onClick={() => setLinking(true)}
+          >
+            {linkText(category, targets)}
+          </button>
         </span>
       ) : (
         <span className="budget-category-name">{category.name}</span>
       )}
       <div className="action-group">
-        {targets ? (
-          <button
-            type="button"
-            className="btn btn-ghost"
-            aria-label={`${budgetTexts.linkActionLabel}: ${category.name}`}
-            onClick={() => setLinking(true)}
-          >
-            {budgetTexts.linkButton}
-          </button>
-        ) : null}
-        <button
-          type="button"
-          className="btn btn-ghost"
-          aria-label={budgetActionLabel('rename', category.name)}
+        <IconButton
+          icon="edit"
+          title={budgetTexts.renameButton}
+          label={budgetActionLabel('rename', category.name)}
           onClick={() => setEditing(true)}
-        >
-          {budgetTexts.renameButton}
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          aria-label={budgetActionLabel('up', category.name)}
+        />
+        <IconButton
+          ref={upRef}
+          icon="up"
+          title={budgetTexts.moveUpButton}
+          label={budgetActionLabel('up', category.name)}
           disabled={isFirst}
-          onClick={() => void run(() => service.moveBudgetCategory(category.id, 'up'))}
-        >
-          {budgetTexts.moveUpButton}
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          aria-label={budgetActionLabel('down', category.name)}
+          onClick={() => void run(() => move('up'))}
+        />
+        <IconButton
+          ref={downRef}
+          icon="down"
+          title={budgetTexts.moveDownButton}
+          label={budgetActionLabel('down', category.name)}
           disabled={isLast}
-          onClick={() => void run(() => service.moveBudgetCategory(category.id, 'down'))}
-        >
-          {budgetTexts.moveDownButton}
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-danger"
-          aria-label={budgetActionLabel('archive', category.name)}
+          onClick={() => void run(() => move('down'))}
+        />
+        <IconButton
+          icon="archive"
+          title={texts.archiveButton}
+          label={budgetActionLabel('archive', category.name)}
           onClick={() => void run(() => service.setBudgetCategoryArchived(category.id, true))}
-        >
-          {texts.archiveButton}
-        </button>
+        />
       </div>
       {failed ? (
         <p className="field-error command-error" role="alert">

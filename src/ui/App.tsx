@@ -9,6 +9,19 @@ import { texts } from './texts';
 
 type AppView = 'dashboard' | 'classes' | 'budget' | 'backup';
 
+/** Na wąskim ekranie widać tylko `short` (D27); nazwa dostępna jest zawsze pełna. */
+const NAV_ITEMS: readonly { view: AppView; short: string; rest: string }[] = [
+  { view: 'dashboard', short: texts.navDashboard, rest: '' },
+  { view: 'classes', ...splitLabel(texts.navClasses) },
+  { view: 'budget', short: texts.navBudget, rest: '' },
+  { view: 'backup', ...splitLabel(texts.navBackup) },
+];
+
+function splitLabel(label: string): { short: string; rest: string } {
+  const space = label.indexOf(' ');
+  return { short: label.slice(0, space), rest: label.slice(space) };
+}
+
 function AppContent(): JSX.Element {
   const status = useAppStatus();
   const [view, setView] = useState<AppView>('dashboard');
@@ -25,38 +38,19 @@ function AppContent(): JSX.Element {
         <ThemeToggle />
         {!isOutdated ? (
           <nav className="app-nav" aria-label={texts.navLabel}>
-            <button
-              type="button"
-              className={`nav-btn${view === 'dashboard' ? ' nav-btn-active' : ''}`}
-              aria-current={view === 'dashboard' ? 'page' : undefined}
-              onClick={() => setView('dashboard')}
-            >
-              {texts.navDashboard}
-            </button>
-            <button
-              type="button"
-              className={`nav-btn${view === 'classes' ? ' nav-btn-active' : ''}`}
-              aria-current={view === 'classes' ? 'page' : undefined}
-              onClick={() => setView('classes')}
-            >
-              {texts.navClasses}
-            </button>
-            <button
-              type="button"
-              className={`nav-btn${view === 'budget' ? ' nav-btn-active' : ''}`}
-              aria-current={view === 'budget' ? 'page' : undefined}
-              onClick={() => setView('budget')}
-            >
-              {texts.navBudget}
-            </button>
-            <button
-              type="button"
-              className={`nav-btn${view === 'backup' ? ' nav-btn-active' : ''}`}
-              aria-current={view === 'backup' ? 'page' : undefined}
-              onClick={() => setView('backup')}
-            >
-              {texts.navBackup}
-            </button>
+            {NAV_ITEMS.map((item) => (
+              <button
+                key={item.view}
+                type="button"
+                className={`nav-btn${view === item.view ? ' nav-btn-active' : ''}`}
+                aria-label={item.short + item.rest}
+                aria-current={view === item.view ? 'page' : undefined}
+                onClick={() => setView(item.view)}
+              >
+                {item.short}
+                {item.rest ? <span className="nav-label-rest">{item.rest}</span> : null}
+              </button>
+            ))}
           </nav>
         ) : null}
       </header>

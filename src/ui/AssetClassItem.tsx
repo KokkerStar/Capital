@@ -12,6 +12,7 @@ import type { CommandResult } from '../app';
 import { AssetClassForm } from './AssetClassForm';
 import { HoldingForm } from './HoldingForm';
 import { HoldingItem } from './HoldingItem';
+import { IconButton } from './IconButton';
 import { contributionsText, itemLabel, texts } from './texts';
 
 interface AssetClassItemProps {
@@ -134,28 +135,24 @@ export function AssetClassItem({
             <h3 id={headingId}>{assetClass.name}</h3>
           </div>
           <div className="action-group">
-            <button
+            <IconButton
               ref={editButtonRef}
-              type="button"
-              className="btn btn-ghost"
-              aria-label={itemLabel('edit', 'class', assetClass.name)}
+              icon="edit"
+              title={texts.editButton}
+              label={itemLabel('edit', 'class', assetClass.name)}
               onClick={() => {
                 setCommandFailed(false);
                 setIsEditing(true);
               }}
-            >
-              {texts.editButton}
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-danger"
-              aria-label={itemLabel('archive', 'class', assetClass.name)}
+            />
+            <IconButton
+              icon="archive"
+              title={texts.archiveButton}
+              label={itemLabel('archive', 'class', assetClass.name)}
               onClick={() => {
                 void handleArchive();
               }}
-            >
-              {texts.archiveButton}
-            </button>
+            />
           </div>
         </div>
       )}

@@ -346,7 +346,6 @@ export const budgetTexts = {
   },
   linkPrefix: 'Powiązanie:',
   linkNone: 'Bez powiązania z kapitałem',
-  linkButton: 'Powiąż',
   linkActionLabel: 'Powiąż z kapitałem',
   linkLabel: 'Powiązanie z kapitałem',
   linkNoneOption: 'Brak',
@@ -423,6 +422,15 @@ export function budgetActionLabel(
 
 export function planCellLabel(categoryName: string, monthIndex: number, year: number): string {
   return `${categoryName}, ${budgetTexts.monthLong[monthIndex] ?? ''} ${year}`;
+}
+
+export function planTitle(year: number): string {
+  return `${budgetTexts.tabPlan} ${year}`;
+}
+
+/** Nazwa przewijanego kontenera tabeli, inna niż nazwa samej tabeli. */
+export function tableRegionLabel(title: string): string {
+  return `Tabela: ${title}`;
 }
 
 export function monthLabel(month: string): string {

@@ -144,6 +144,13 @@ describe('BudgetDashboardSection (via App)', () => {
       '200,00 zł',
     ]);
 
+    for (const kind of ['Wpływy', 'Wydatki', 'Oszczędności']) {
+      expect(screen.getByRole('region', { name: `Tabela: ${kind}` })).toHaveAttribute(
+        'tabindex',
+        '0',
+      );
+    }
+
     const legend = await screen.findByRole('list', { name: 'Wydatki' });
     expect(
       within(legend)

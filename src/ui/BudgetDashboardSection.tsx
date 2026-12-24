@@ -19,7 +19,7 @@ import {
   type DashboardSection,
   type DashboardSlice,
 } from './budgetDashboardData';
-import { budgetTexts, daysText } from './texts';
+import { budgetTexts, daysText, tableRegionLabel } from './texts';
 
 const BudgetDonutChart = lazy(() => import('./BudgetDonutChart'));
 
@@ -37,10 +37,18 @@ function negative(amountMinor: number, base = ''): string | undefined {
 }
 
 function SectionTable({ section }: { section: DashboardSection }): JSX.Element {
+  const title = budgetTexts.kindTitles[section.kind];
   return (
-    <div className="plan-table-wrapper">
+    <div
+      className="plan-table-wrapper"
+      role="region"
+      aria-label={tableRegionLabel(title)}
+      tabIndex={0}
+    >
       <table className="plan-table dashboard-table">
-        <caption>{budgetTexts.kindTitles[section.kind]}</caption>
+        <caption>
+          <span className="table-pinned">{title}</span>
+        </caption>
         <thead>
           <tr>
             <th scope="col" className="plan-sticky">
@@ -56,8 +64,8 @@ function SectionTable({ section }: { section: DashboardSection }): JSX.Element {
         <tbody>
           {section.rows.length === 0 ? (
             <tr>
-              <td colSpan={6} className="empty-hint">
-                {budgetTexts.dashEmptySection}
+              <td colSpan={6}>
+                <span className="empty-hint table-pinned">{budgetTexts.dashEmptySection}</span>
               </td>
             </tr>
           ) : (

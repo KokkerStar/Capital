@@ -20,6 +20,7 @@ import {
   type Transaction,
 } from '../domain';
 import { buildMonthView, type TransactionRow } from './budgetTransactionsData';
+import { IconButton } from './IconButton';
 import { TransactionForm } from './TransactionForm';
 import { budgetTexts, monthLabel, shiftedNote, texts, transactionActionLabel } from './texts';
 
@@ -96,7 +97,7 @@ function TransactionItem({
   }
 
   return (
-    <li className="transaction-item">
+    <li className={`transaction-item${confirming ? ' transaction-item-confirming' : ''}`}>
       <div className="transaction-main">
         <span className="transaction-date">
           {date}
@@ -109,7 +110,10 @@ function TransactionItem({
         </span>
         <span className="transaction-category">
           {categoryName}
-          <span className="transaction-kind-label"> · {budgetTexts.kindSingular[tx.kind]}</span>
+          <span className="transaction-kind-label">
+            <span className="transaction-separator"> · </span>
+            {budgetTexts.kindSingular[tx.kind]}
+          </span>
         </span>
         {tx.details ? <span className="transaction-details">{tx.details}</span> : null}
       </div>
@@ -144,22 +148,19 @@ function TransactionItem({
           </>
         ) : (
           <>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              aria-label={transactionActionLabel('edit', date, categoryName, amount)}
+            <IconButton
+              icon="edit"
+              title={texts.editButton}
+              label={transactionActionLabel('edit', date, categoryName, amount)}
               onClick={onEdit}
-            >
-              {texts.editButton}
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-danger"
-              aria-label={transactionActionLabel('delete', date, categoryName, amount)}
+            />
+            <IconButton
+              icon="delete"
+              title={texts.deleteButton}
+              danger
+              label={transactionActionLabel('delete', date, categoryName, amount)}
               onClick={onDelete}
-            >
-              {texts.deleteButton}
-            </button>
+            />
           </>
         )}
       </div>
