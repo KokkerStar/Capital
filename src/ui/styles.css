@@ -2995,3 +2995,69 @@ h3 {
     }
   }
 }
+
+/* Propozycja planu na kolejny rok (T33) */
+.budget-plan > .import-success {
+  margin-bottom: 1rem;
+}
+
+.plan-proposal h3:focus {
+  outline: none;
+}
+
+.plan-proposal-rates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  max-width: 36rem;
+}
+
+.plan-proposal-rates input {
+  width: 100%;
+  min-width: 0;
+}
+
+.plan-rate-input {
+  width: 4.5rem;
+  text-align: right;
+}
+
+.plan-proposal .plan-cell-error {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.plan-proposal td .plan-cell-error {
+  width: 6rem;
+}
+
+.plan-proposal .plan-import-status {
+  overflow-wrap: normal;
+}
+
+@media (max-width: 600px) {
+  /* Nazwy dostają miejsce po odstępach i polu procentu */
+  .plan-proposal .plan-table th,
+  .plan-proposal .plan-table td {
+    padding-inline: 0.25rem;
+  }
+
+  .plan-proposal .plan-table .plan-sticky {
+    min-width: 6.5rem;
+    padding-left: 0;
+    font-size: 0.8125rem;
+  }
+
+  .plan-proposal .plan-amount {
+    font-size: 0.8125rem;
+  }
+
+  .plan-proposal .plan-rate-input {
+    width: 3.25rem;
+  }
+
+  .plan-proposal td .plan-cell-error {
+    width: 4.75rem;
+    font-size: 0.75rem;
+  }
+}
