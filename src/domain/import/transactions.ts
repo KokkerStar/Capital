@@ -23,6 +23,8 @@ export interface TransactionImportInput {
   resolutions: ReadonlyMap<string, CategoryResolution>;
   categories: readonly BudgetCategory[];
   transactions: readonly Transaction[];
+  /** D24: kwoty ujemne brane bez znaku (arkusze z wydatkami na minusie). */
+  absoluteAmounts?: boolean;
 }
 
 function normalizeCell(cell: RawCell | undefined): RawCell {
@@ -120,7 +122,10 @@ export function buildTransactionImport(input: TransactionImportInput): Transacti
     else if (name.length > MAX_CATEGORY_NAME_LENGTH) issue('category', 'tooLong');
 
     const amountCell = values.amount ?? null;
-    const amount = amountCell === null ? null : parseImportAmount(amountCell);
+    const amount =
+      amountCell === null
+        ? null
+        : parseImportAmount(amountCell, { absolute: input.absoluteAmounts === true });
     if (amount === null) issue('amount', 'required');
     else if (!amount.ok) issue('amount', amount.error);
 
