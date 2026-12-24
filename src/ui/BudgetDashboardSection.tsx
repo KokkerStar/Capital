@@ -15,6 +15,7 @@ import {
 } from '../domain';
 import {
   buildBudgetDashboard,
+  sliceFill,
   type DashboardSection,
   type DashboardSlice,
 } from './budgetDashboardData';
@@ -115,7 +116,7 @@ function ChartCard({
           <li key={slice.id}>
             <span
               className="color-dot"
-              style={{ backgroundColor: slice.color }}
+              style={{ backgroundColor: sliceFill(slice.color) }}
               aria-hidden="true"
             />
             <span className="dashboard-legend-name">{slice.label}</span>

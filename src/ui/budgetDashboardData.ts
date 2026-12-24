@@ -33,6 +33,15 @@ export const SLICE_COLORS: readonly string[] = [
 /** Kolor „Pozostałych”: neutralny szary, poza paletą kategorii. */
 export const OTHER_COLOR = '#8c8c8c';
 
+/**
+ * Kolor do narysowania wycinka: slot palety jako zmienna CSS `--chart-N` (motyw ciemny ma
+ * własne stopnie, T23), z kolorem jasnym jako wartością zapasową. Inne kolory bez zmian.
+ */
+export function sliceFill(color: string): string {
+  const slot = SLICE_COLORS.indexOf(color);
+  return slot === -1 ? color : `var(--chart-${slot + 1}, ${color})`;
+}
+
 export interface DashboardRow extends CategoryPerformance {
   name: string;
   archived: boolean;

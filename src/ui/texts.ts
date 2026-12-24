@@ -24,6 +24,9 @@ export const texts = {
   commandError: 'Nie udało się zapisać zmian. Odśwież stronę i spróbuj ponownie.',
 
   navLabel: 'Widoki',
+  themeLabel: 'Motyw',
+  themeLight: 'Motyw jasny',
+  themeDark: 'Motyw ciemny',
   navDashboard: 'Pulpit',
   navClasses: 'Klasy i pozycje',
   navBackup: 'Kopia zapasowa',
