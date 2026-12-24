@@ -186,6 +186,7 @@ Każde zadanie: osobna specyfikacja `docs/tasks/TNN-slug.md`, osobny PR, zielone
 | T35 | Te same wykresy budżetu na głównym Pulpicie, pod kapitałem | liczby zgodne z „Budżet → Pulpit → Cały rok” |
 | T36 | Pierścienie kategorii pokazują podział planu, dopóki w okresie nie ma transakcji | podpis „Plan”; po pierwszej transakcji wykonanie |
 | T37 | Główny Pulpit: wykres kapitału netto w czasie z historii wycen | ostatni punkt = kapitał netto; 0 px przewijania strony przy 360 px |
+| T39 | Nieobowiązkowe pole „Wartość” w formularzu „Dodaj pozycję” | pozycja i pierwsza wycena zapisane razem albo wcale; puste pole działa jak dotąd |
 
 ## 8. Decyzje
 
@@ -235,3 +236,4 @@ Format: `D<n> · data · decyzja · uzasadnienie · status`. Status `zatwierdzon
 | D37 | Główny Pulpit (T35) pokazuje pod kapitałem te same wykresy budżetu co „Budżet → Pulpit” (D36), zawsze dla całego bieżącego roku i bez wyboru okresu; w „Budżecie” wykresy zostają. Bez danych budżetu nic się nie pokazuje. Bez zmian schematu i kopii | zlecona wprost przez Człowieka (2026-12-24), okres do potwierdzenia w PR |
 | D38 | Pierścienie kategorii (T36): gdy w okresie nie ma żadnego wykonania, wszystkie trzy pokazują podział **planu**, z podpisem „Plan”. Pierwsza transakcja w okresie przełącza całą kartę na wykonanie; plan i wykonanie nigdy nie są w jednej karcie razem. Uzupełnia D36 i D37 | zatwierdzona (2026-12-24) |
 | D39 | Kapitał w czasie (T37), uzupełnia D32: wykres liniowy na głównym Pulpicie, pod alokacją. Jeden punkt na każdy dzień z wyceną; pozycja liczy się od pierwszej wyceny i między wycenami zachowuje ostatnią wartość. Zakres pozycji jak w kapitale netto (bez zarchiwizowanych), więc ostatni punkt zawsze się z nim zgadza. Cała historia, bez wyboru zakresu; wpłat i zysków wykres nie rozróżnia. Bez zmian schematu i kopii | zlecona wprost przez Człowieka (2026-12-24), szczegóły do potwierdzenia w PR |
+| D41 | Pierwsza wartość przy dodawaniu pozycji (T39): nieobowiązkowe pole „Wartość” zapisuje zwykłą wycenę z **dzisiejszą datą**, w jednej transakcji z pozycją. Zero i kwoty ujemne dozwolone jak w wycenach (D6). Edycja pozycji nie ma tego pola; kolejne kwoty i inne daty w „Wyceny”. Bez zmian schematu i kopii. Numery D39 i D40 zostają dla T37 i T38 | zlecona przez Człowieka (2026-12-24), data do potwierdzenia w PR |

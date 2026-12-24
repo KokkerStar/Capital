@@ -82,6 +82,8 @@ export const texts = {
 
   addHoldingTitle: 'Dodaj pozycję',
   holdingNameLabel: 'Nazwa pozycji',
+  holdingValueLabel: 'Wartość (PLN)',
+  holdingValuePlaceholder: 'Opcjonalnie, na dziś',
   holdingNoteLabel: 'Notatka',
   addHoldingButton: 'Dodaj pozycję',
   emptyHoldings: 'Brak pozycji w tej klasie.',

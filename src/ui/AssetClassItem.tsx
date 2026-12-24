@@ -8,10 +8,10 @@ import {
   type Holding,
   type Valuation,
 } from '../domain';
-import type { CommandResult } from '../app';
+import type { CommandResult, NewHoldingDraft } from '../app';
 import { AssetClassForm } from './AssetClassForm';
 import { DeletionSlot } from './DeletePanel';
-import { HoldingForm } from './HoldingForm';
+import { HoldingForm, type HoldingFormValues } from './HoldingForm';
 import { HoldingItem } from './HoldingItem';
 import { IconButton } from './IconButton';
 import { contributionsText, itemLabel, texts } from './texts';
@@ -26,11 +26,7 @@ interface AssetClassItemProps {
   contributionsByHolding?: ReadonlyMap<string, number>;
   onUpdateClass: (id: string, input: AssetClassInput) => Promise<CommandResult<AssetClass>>;
   onArchiveClass: (id: string) => Promise<void>;
-  onCreateHolding: (input: {
-    assetClassId: string;
-    name: string;
-    note?: string;
-  }) => Promise<CommandResult<Holding>>;
+  onCreateHolding: (input: NewHoldingDraft) => Promise<CommandResult<Holding>>;
   onUpdateHolding: (
     id: string,
     input: { assetClassId: string; name: string; note?: string },
@@ -102,16 +98,12 @@ export function AssetClassItem({
     }
   }
 
-  async function handleCreateHolding(input: {
-    name: string;
-    note?: string;
-  }): Promise<CommandResult<Holding>> {
+  async function handleCreateHolding(input: HoldingFormValues): Promise<CommandResult<Holding>> {
     setCommandFailed(false);
     try {
       return await onCreateHolding({
         assetClassId: assetClass.id,
-        name: input.name,
-        note: input.note,
+        ...input,
       });
     } catch {
       setCommandFailed(true);
@@ -220,6 +212,7 @@ export function AssetClassItem({
             legend={texts.addHoldingTitle}
             submitLabel={texts.addHoldingButton}
             resetOnSuccess
+            withValue
             onSubmit={handleCreateHolding}
           />
         </div>

@@ -211,6 +211,53 @@ describe('ClassesScreen', () => {
     expect(await within(cashSection).findByText('Lokata 3M')).toBeInTheDocument();
   });
 
+  it('adds a holding together with its first value (T39)', async () => {
+    const user = userEvent.setup();
+    await renderClassesView(user, nextDbName());
+    await screen.findByRole('heading', { level: 3, name: 'Gotówka' });
+    const cash = within(screen.getByRole('region', { name: 'Gotówka' }));
+    const nameInput = cash.getByLabelText(texts.holdingNameLabel);
+    const valueInput = cash.getByLabelText(texts.holdingValueLabel);
+
+    await user.type(nameInput, 'Lokata');
+    await user.type(valueInput, '12 500,50');
+    await user.click(cash.getByRole('button', { name: texts.addHoldingButton }));
+
+    expect(await cash.findByText('Lokata')).toBeInTheDocument();
+    expect(await cash.findByText(/12\s500,50\szł/)).toBeInTheDocument();
+    expect(cash.queryByText(texts.noValuation)).not.toBeInTheDocument();
+    expect(valueInput).toHaveValue('');
+    expect(nameInput).toHaveFocus();
+
+    // Edycja pozycji nie ma pola wartości: kolejne kwoty dodaje się w „Wyceny”.
+    await user.click(cash.getByRole('button', { name: itemLabel('edit', 'holding', 'Lokata') }));
+    expect(cash.getAllByLabelText(texts.holdingNameLabel)).toHaveLength(2);
+    expect(cash.getAllByLabelText(texts.holdingValueLabel)).toHaveLength(1);
+  });
+
+  it('shows both errors and saves nothing when the name is empty and the value invalid (T39)', async () => {
+    const user = userEvent.setup();
+    await renderClassesView(user, nextDbName());
+    await screen.findByRole('heading', { level: 3, name: 'Gotówka' });
+    const cash = within(screen.getByRole('region', { name: 'Gotówka' }));
+    const nameInput = cash.getByLabelText(texts.holdingNameLabel);
+    const valueInput = cash.getByLabelText(texts.holdingValueLabel);
+
+    await user.type(valueInput, 'abc');
+    await user.click(cash.getByRole('button', { name: texts.addHoldingButton }));
+
+    expect(nameInput).toHaveAccessibleDescription(texts.validation.required);
+    expect(valueInput).toHaveAccessibleDescription(texts.validation.invalidAmount);
+    expect(nameInput).toHaveFocus();
+
+    await user.type(nameInput, 'Lokata');
+    await user.click(cash.getByRole('button', { name: texts.addHoldingButton }));
+
+    expect(valueInput).toHaveFocus();
+    expect(nameInput).toHaveValue('Lokata');
+    expect(cash.getByText(texts.emptyHoldings)).toBeInTheDocument();
+  });
+
   it('archives an asset class, reveals it in archived section, and restores it', async () => {
     const user = userEvent.setup();
     await renderClassesView(user, nextDbName());
