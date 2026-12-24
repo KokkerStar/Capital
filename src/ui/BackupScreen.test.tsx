@@ -3,7 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, serializeBackup } from '../domain';
-import { makeSyntheticBackupData } from '../domain/backup/test-fixtures';
+import { makeSyntheticBackupData, makeSyntheticCapitalData } from '../domain/backup/test-fixtures';
 import { App } from './App';
 import { formatLocalDateTime, texts } from './texts';
 
@@ -79,7 +79,7 @@ describe('BackupScreen (via App)', () => {
 
   it('shows preview with pluralized counts after uploading valid file without changing data until confirmed', async () => {
     const { user } = await renderBackupScreen();
-    const synthetic = makeSyntheticBackupData();
+    const synthetic = makeSyntheticCapitalData();
     const json = serializeBackup(synthetic, '2026-12-20T10:00:00.000Z');
     const file = new File([json], 'kopia.json', { type: 'application/json' });
 
@@ -89,6 +89,7 @@ describe('BackupScreen (via App)', () => {
     expect(
       await screen.findByText(/Kopia z dnia 20\.12\.2026: 2 klasy, 3 pozycje, 4 wyceny\./),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/budżet:/)).not.toBeInTheDocument();
     expect(
       screen.getByText(/Wczytanie zastąpi wszystkie obecne dane \(4 klasy, 0 pozycji, 0 wycen\)\./),
     ).toBeInTheDocument();
@@ -122,6 +123,9 @@ describe('BackupScreen (via App)', () => {
         assetClasses: [oneClass],
         holdings: twoHoldings,
         valuations: fiveValuations,
+        budgetCategories: [],
+        budgetPlanEntries: [],
+        transactions: [],
       },
       '2026-12-20T10:00:00.000Z',
     );
@@ -130,6 +134,46 @@ describe('BackupScreen (via App)', () => {
     await user.upload(screen.getByLabelText(texts.importFileLabel), file);
 
     expect(await screen.findByText(/1 klasa, 2 pozycje, 5 wycen/)).toBeInTheDocument();
+  });
+
+  it('adds the budget part to the preview: 1 kategoria, 2 wpisy planu, 5 transakcji', async () => {
+    const { user } = await renderBackupScreen();
+    const base = makeSyntheticBackupData();
+    const category = base.budgetCategories[0]!;
+    const planEntries = ['2026-01', '2026-02'].map((month, idx) => ({
+      ...base.budgetPlanEntries[0]!,
+      id: `p-${idx}`,
+      categoryId: category.id,
+      month,
+    }));
+    const transactions = Array.from({ length: 5 }, (_, idx) => ({
+      ...base.transactions[0]!,
+      id: `t-${idx}`,
+      categoryId: category.id,
+      kind: category.kind,
+      date: `2026-01-0${idx + 1}`,
+    }));
+    const json = serializeBackup(
+      {
+        ...base,
+        budgetCategories: [category],
+        budgetPlanEntries: planEntries,
+        transactions,
+      },
+      '2026-12-20T10:00:00.000Z',
+    );
+    const file = new File([json], 'kopia-budzet.json', { type: 'application/json' });
+
+    await user.upload(screen.getByLabelText(texts.importFileLabel), file);
+
+    expect(
+      await screen.findByText(
+        /2 klasy, 3 pozycje, 4 wyceny; budżet: 1 kategoria, 2 wpisy planu, 5 transakcji\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Wczytanie zastąpi wszystkie obecne dane \(4 klasy, 0 pozycji, 0 wycen\)\./),
+    ).toBeInTheDocument();
   });
 
   it('replaces data on confirm and shows restored holdings in Klasy i pozycje', async () => {

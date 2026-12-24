@@ -607,11 +607,17 @@ describe('capitalService', () => {
           assetClasses: 2,
           holdings: 3,
           valuations: 4,
+          budgetCategories: 2,
+          budgetPlanEntries: 2,
+          transactions: 3,
         });
         expect(preview.value.current).toEqual({
           assetClasses: beforeClasses.length,
           holdings: 0,
           valuations: 0,
+          budgetCategories: 0,
+          budgetPlanEntries: 0,
+          transactions: 0,
         });
       }
 
@@ -661,6 +667,36 @@ describe('capitalService', () => {
         if (!parsedB.ok) return;
 
         expect(parsedB.value.data).toEqual(parsedA.value.data);
+      } finally {
+        await closeAndDeleteDb(dbB.db, dbB.name);
+      }
+    });
+
+    it('round-trips budget data and settings.budget from database A into database B', async () => {
+      const synthetic = makeSyntheticBackupData();
+      const seededFile = parseBackup(serializeBackup(synthetic, '2026-12-20T10:00:00.000Z'));
+      expect(seededFile.ok).toBe(true);
+      if (!seededFile.ok) return;
+      await service.importBackup(seededFile.value);
+
+      const exportedA = await service.exportBackup();
+      const parsedA = parseBackup(exportedA.json);
+      expect(parsedA.ok).toBe(true);
+      if (!parsedA.ok) return;
+      expect(parsedA.value.data).toEqual(synthetic);
+
+      const dbB = await openTestDb();
+      try {
+        await ensureSeeded(dbB.db, createDeterministicDeps());
+        const serviceB = createCapitalService(dbB.db, createDeterministicDeps());
+
+        await serviceB.importBackup(parsedA.value);
+
+        const parsedB = parseBackup((await serviceB.exportBackup()).json);
+        expect(parsedB.ok).toBe(true);
+        if (!parsedB.ok) return;
+        expect(parsedB.value.data).toEqual(parsedA.value.data);
+        expect(parsedB.value.data.transactions).toHaveLength(synthetic.transactions.length);
       } finally {
         await closeAndDeleteDb(dbB.db, dbB.name);
       }

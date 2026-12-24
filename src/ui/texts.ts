@@ -1,4 +1,10 @@
-import { pluralPl, type AmountParseError, type BackupIssue, type ValidationCode } from '../domain';
+import {
+  pluralPl,
+  type AmountParseError,
+  type BackupCounts,
+  type BackupIssue,
+  type ValidationCode,
+} from '../domain';
 
 export const DEFAULT_CLASS_COLOR = '#64748b';
 
@@ -198,6 +204,8 @@ export function backupIssueMessage(issue: BackupIssue): string {
       return `Brak powiązanego rekordu: ${issue.path}`;
     case 'unsupportedCurrency':
       return `Nieobsługiwana waluta: ${issue.path}`;
+    case 'duplicatePlanEntry':
+      return `Powtórzony wpis planu dla tej samej kategorii i miesiąca: ${issue.path}`;
   }
 }
 
@@ -206,12 +214,16 @@ const CLASS_FORMS = { one: 'klasa', few: 'klasy', many: 'klas' } as const;
 const HOLDING_FORMS = { one: 'pozycja', few: 'pozycje', many: 'pozycji' } as const;
 const VALUATION_FORMS = { one: 'wycena', few: 'wyceny', many: 'wycen' } as const;
 
-function formatBackupCounts(counts: {
-  assetClasses: number;
-  holdings: number;
-  valuations: number;
-}): string {
-  return `${pluralPl(counts.assetClasses, CLASS_FORMS)}, ${pluralPl(counts.holdings, HOLDING_FORMS)}, ${pluralPl(counts.valuations, VALUATION_FORMS)}`;
+const BUDGET_CATEGORY_FORMS = { one: 'kategoria', few: 'kategorie', many: 'kategorii' } as const;
+const PLAN_ENTRY_FORMS = { one: 'wpis planu', few: 'wpisy planu', many: 'wpisów planu' } as const;
+const TRANSACTION_FORMS = { one: 'transakcja', few: 'transakcje', many: 'transakcji' } as const;
+
+function formatBackupCounts(counts: BackupCounts): string {
+  const capital = `${pluralPl(counts.assetClasses, CLASS_FORMS)}, ${pluralPl(counts.holdings, HOLDING_FORMS)}, ${pluralPl(counts.valuations, VALUATION_FORMS)}`;
+  if (counts.budgetCategories + counts.budgetPlanEntries + counts.transactions === 0) {
+    return capital;
+  }
+  return `${capital}; budżet: ${pluralPl(counts.budgetCategories, BUDGET_CATEGORY_FORMS)}, ${pluralPl(counts.budgetPlanEntries, PLAN_ENTRY_FORMS)}, ${pluralPl(counts.transactions, TRANSACTION_FORMS)}`;
 }
 
 export function backupMoreIssuesText(count: number): string {
@@ -231,20 +243,13 @@ export function formatLocalDateTime(iso: string, timeZone?: string): string | nu
   }).format(parsed);
 }
 
-export function backupPreviewSummary(
-  formattedDate: string | null,
-  counts: { assetClasses: number; holdings: number; valuations: number },
-): string {
+export function backupPreviewSummary(formattedDate: string | null, counts: BackupCounts): string {
   const summaryCounts = formatBackupCounts(counts);
   return formattedDate
     ? `Kopia z dnia ${formattedDate}: ${summaryCounts}.`
     : `Kopia: ${summaryCounts}.`;
 }
 
-export function backupPreviewWarning(counts: {
-  assetClasses: number;
-  holdings: number;
-  valuations: number;
-}): string {
+export function backupPreviewWarning(counts: BackupCounts): string {
   return `Wczytanie zastąpi wszystkie obecne dane (${formatBackupCounts(counts)}).`;
 }
