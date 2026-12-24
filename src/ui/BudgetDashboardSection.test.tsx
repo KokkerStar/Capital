@@ -217,13 +217,50 @@ describe('BudgetDashboardSection (via App)', () => {
     expect(kpi('Wydatki')).toBe('1400,00 zł | z planu 1000,00 zł');
   });
 
-  it('draws no charts from transactions', async () => {
+  it('charts the months and the categories, but not the transactions list', async () => {
     const user = await renderBudget();
     await seed(user);
     await screen.findByLabelText(budgetTexts.dashKpiLabel);
 
-    expect(screen.queryByText('Największe kategorie')).toBeNull();
-    expect(document.querySelector('svg.recharts-surface')).toBeNull();
+    const months = screen.getByRole('table', { name: `Wykonanie i plan w ${YEAR}` });
+    const monthName = `${budgetTexts.monthLong[MONTH_INDEX]} ${YEAR}`;
+    const monthCells = [
+      '5000,00 zł',
+      '5000,00 zł',
+      '1400,00 zł',
+      '1000,00 zł',
+      '1000,00 zł',
+      '500,00 zł',
+    ];
+    expect(rowText(months, monthName).slice(1)).toEqual(monthCells);
+
+    const card = screen.getByRole('region', { name: budgetTexts.dashCategoriesTitle });
+    const legend = (kind: string): string[] =>
+      within(within(card).getByRole('list', { name: kind }))
+        .getAllByRole('listitem')
+        .map((item) => norm(item.textContent));
+    expect(legend('Wydatki')).toEqual(['Wydatek B1200,00 zł', 'Wydatek C200,00 zł']);
+    expect(within(card).getAllByTestId('budget-donut')).toHaveLength(3);
+    await expect.poll(() => card.querySelectorAll('svg.recharts-surface').length).toBe(3);
+
+    const switcher = within(card).getByRole('group', { name: budgetTexts.dashCategoriesSwitch });
+    const shown = () => card.querySelector('.category-chart[data-selected] h4')?.textContent;
+    expect(shown()).toBe('Wydatki');
+    await user.click(within(switcher).getByRole('button', { name: 'Wpływy' }));
+    expect(shown()).toBe('Wpływy');
+
+    // Inny miesiąc: bez wykonania nie ma pierścieni, a słupki całego roku zostają.
+    await user.selectOptions(
+      screen.getByLabelText(budgetTexts.dashPeriodLabel),
+      budgetTexts.monthLong[(MONTH_INDEX + 1) % 12]!,
+    );
+    expect(screen.queryByRole('region', { name: budgetTexts.dashCategoriesTitle })).toBeNull();
+    expect(
+      rowText(screen.getByRole('table', { name: `Wykonanie i plan w ${YEAR}` }), monthName).slice(
+        1,
+      ),
+    ).toEqual(monthCells);
+
     await user.click(tab(budgetTexts.tabTransactions));
     await screen.findByRole('button', { name: budgetTexts.txAdd });
     expect(document.querySelector('svg.recharts-surface')).toBeNull();
@@ -244,6 +281,8 @@ describe('BudgetDashboardSection (via App)', () => {
     await user.click(screen.getByRole('button', { name: budgetTexts.nextYear }));
     expect(screen.getByLabelText(budgetTexts.dashYearLabel)).toHaveTextContent(String(YEAR + 1));
     expect(await screen.findAllByText(budgetTexts.dashEmptySection)).toHaveLength(3);
+    expect(screen.queryByTestId('budget-months')).toBeNull();
+    expect(screen.queryByTestId('budget-donut')).toBeNull();
     expect(kpi(budgetTexts.dashBalance)).toContain('Stopa oszczędności — ·');
   });
 });

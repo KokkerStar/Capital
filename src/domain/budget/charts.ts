@@ -1,6 +1,15 @@
 import { sumMinor } from '../shared/money';
+import type { IsoMonth } from '../shared/months';
+import { effectiveDate } from './ledger';
 import type { CategoryPerformance } from './performance';
-import type { BudgetKind } from './types';
+import { periodMonths } from './period';
+import type {
+  BudgetCategory,
+  BudgetKind,
+  BudgetPlanEntry,
+  BudgetSettings,
+  Transaction,
+} from './types';
 
 export type ChartSlice =
   { categoryId: string; amountMinor: number } | { categoryId: 'other'; amountMinor: number };
@@ -71,4 +80,43 @@ export function sortByPerformance(rows: readonly CategoryPerformance[]): Categor
     }
     return compareStrings(a.categoryId, b.categoryId);
   });
+}
+
+export interface MonthlyAmounts {
+  month: IsoMonth;
+  tracked: Record<BudgetKind, number>;
+  budget: Record<BudgetKind, number>;
+}
+
+/** Wykonanie (po dacie efektywnej) i plan każdego rodzaju w 12 miesiącach roku. */
+export function monthlyPerformance(input: {
+  categories: readonly BudgetCategory[];
+  planEntries: readonly BudgetPlanEntry[];
+  transactions: readonly Transaction[];
+  year: number;
+  shift: BudgetSettings['lateIncomeShift'];
+}): MonthlyAmounts[] {
+  const months = periodMonths({ kind: 'year', year: input.year }).map<MonthlyAmounts>((month) => ({
+    month,
+    tracked: { income: 0, expense: 0, savings: 0 },
+    budget: { income: 0, expense: 0, savings: 0 },
+  }));
+  const byMonth = new Map(months.map((row) => [row.month, row]));
+  const kindById = new Map(input.categories.map((category) => [category.id, category.kind]));
+
+  for (const tx of input.transactions) {
+    const row = byMonth.get(effectiveDate(tx, input.shift).slice(0, 7));
+    if (row) {
+      row.tracked[tx.kind] = sumMinor([row.tracked[tx.kind], tx.amountMinor]);
+    }
+  }
+  for (const entry of input.planEntries) {
+    const row = byMonth.get(entry.month);
+    const kind = kindById.get(entry.categoryId);
+    if (row && kind) {
+      row.budget[kind] = sumMinor([row.budget[kind], entry.amountMinor]);
+    }
+  }
+
+  return months;
 }

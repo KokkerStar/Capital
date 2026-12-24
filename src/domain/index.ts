@@ -114,7 +114,13 @@ export {
   type CategoryPerformance,
   type PeriodTotals,
 } from './budget/performance';
-export { sortByPerformance, topCategories, type ChartSlice } from './budget/charts';
+export {
+  monthlyPerformance,
+  sortByPerformance,
+  topCategories,
+  type ChartSlice,
+  type MonthlyAmounts,
+} from './budget/charts';
 export {
   capitalContributions,
   categoryLink,
