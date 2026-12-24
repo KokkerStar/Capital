@@ -45,8 +45,11 @@ export function parseImportDate(cell: RawCell): IsoDate | null {
 
 export type ImportAmountError = 'invalidAmount' | 'mustBePositive';
 
-/** Kwota w groszach; musi być dodatnia (D22). */
-export function parseImportAmount(cell: RawCell): Result<number, ImportAmountError> {
+/** Kwota w groszach; musi być dodatnia (D22). `absolute`: kwota ujemna bez znaku (D24). */
+export function parseImportAmount(
+  cell: RawCell,
+  opts?: { absolute?: boolean },
+): Result<number, ImportAmountError> {
   let minor: number;
   if (typeof cell === 'number') {
     const scaled = cell * 100;
@@ -64,6 +67,9 @@ export function parseImportAmount(cell: RawCell): Result<number, ImportAmountErr
     minor = parsed.value;
   } else {
     return err('invalidAmount');
+  }
+  if (opts?.absolute && minor < 0) {
+    minor = -minor;
   }
   return minor > 0 ? ok(minor) : err('mustBePositive');
 }

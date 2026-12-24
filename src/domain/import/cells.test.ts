@@ -58,6 +58,21 @@ describe('parseImportAmount', () => {
   });
 });
 
+describe('parseImportAmount with absolute (D24)', () => {
+  it.each([
+    ['-12,50', 1250],
+    [-12.5, 1250],
+    ['-1 234,56 zł', 123_456],
+    [7, 700],
+  ])('%s → %i groszy', (cell, expected) => {
+    expect(parseImportAmount(cell, { absolute: true })).toEqual({ ok: true, value: expected });
+  });
+
+  it.each([[0], ['0'], ['abc']])('%s stays an error', (cell) => {
+    expect(parseImportAmount(cell, { absolute: true }).ok).toBe(false);
+  });
+});
+
 describe('parseImportKind', () => {
   it.each([
     ['Income', 'income'],

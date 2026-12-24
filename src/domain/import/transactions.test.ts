@@ -144,4 +144,26 @@ describe('buildTransactionImport', () => {
     expect(buildTransactionImport(input)).toEqual(buildTransactionImport(input));
     expect(frozen).toEqual(SHEET);
   });
+
+  it('takes negative amounts without sign when absoluteAmounts is set (D24)', () => {
+    const sheet: RawSheet = {
+      name: 'Arkusz',
+      rows: [
+        ['Date', 'Type', 'Category', 'Amount'],
+        ['2026-03-01', 'Expense', 'Wydatek A', -12.5],
+        ['2026-03-02', 'Expense', 'Wydatek A', 0],
+      ],
+    };
+    const input = {
+      sheet,
+      mapping: { headerRow: 0, columns: { date: 0, kind: 1, category: 2, amount: 3 } },
+      resolutions: new Map<string, CategoryResolution>(),
+      categories: FIXTURE_CATEGORIES,
+      transactions: [],
+    };
+    expect(buildTransactionImport(input).counts.valid).toBe(0);
+    const report = buildTransactionImport({ ...input, absoluteAmounts: true });
+    expect(report.drafts.map((d) => d.amountMinor)).toEqual([1250]);
+    expect(report.issues).toEqual([{ row: 3, field: 'amount', code: 'mustBePositive' }]);
+  });
 });
