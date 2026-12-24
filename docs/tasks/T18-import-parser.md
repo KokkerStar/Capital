@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · czeka na akceptację Człowieka (razem z rozstrzygnięciem D8 w [`PLAN.md`](../../PLAN.md) §8) · plan zostanie dopisany po akceptacji
+`approved` · zaakceptowane przez Człowieka 2026-12-24 (razem z D8) · plan: [`T18-import-parser.plan.md`](T18-import-parser.plan.md)
 
 ## Cel
 
@@ -10,7 +10,7 @@ Aplikacja potrafi odczytać plik `.xlsx` albo `.csv` wybrany przez użytkownika 
 
 ## Kontekst
 
-- [`PLAN.md`](../../PLAN.md): §1 Etap 3, §5 (struktura arkusza referencyjnego), §6 przypadki brzegowe; §8 D0b, **D8 (rozstrzygana w tym PR)**.
+- [`PLAN.md`](../../PLAN.md): §1 Etap 3, §5 (struktura arkusza referencyjnego), §6 przypadki brzegowe; §8 D0b, **D8**.
 - Repo jest publiczne: żaden prawdziwy plik nie trafia do repo (`.gitignore` blokuje `*.xlsx`, `*.csv` poza `tests/fixtures`). Testy budują syntetyczne pliki w kodzie.
 - Poza zakresem: mapowanie kolumn i kategorii, walidacja, raport (T19); UI, zapis, `importBatches`, kopia przed importem, cofanie (T20); format `.xls` i `.xlsm`.
 
