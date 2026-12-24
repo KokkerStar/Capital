@@ -24,6 +24,11 @@ describe('parseCsv', () => {
     ]);
   });
 
+  it('detects the separator from the first non-empty line', () => {
+    expect(parseCsv('\r\n\r\na;b;c,d\n')).toEqual([['a', 'b', 'c,d']]);
+    expect(parseCsv('\r\n;\r\n')).toEqual([]);
+  });
+
   it('returns [] for empty text or only blank lines', () => {
     expect(parseCsv('')).toEqual([]);
     expect(parseCsv('\r\n\n  \n')).toEqual([]);

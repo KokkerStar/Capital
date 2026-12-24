@@ -1,19 +1,27 @@
 import type { RawCell } from './types';
 
-/** Separator z pierwszego wiersza poza cudzysłowami: więcej `;` niż `,` → `;`. */
+/** Separator z pierwszego niepustego wiersza poza cudzysłowami: więcej `;` niż `,` → `;`. */
 function detectSeparator(text: string): ';' | ',' {
   let semicolons = 0;
   let commas = 0;
   let quoted = false;
+  let seenContent = false;
   for (const ch of text) {
     if (ch === '"') {
       quoted = !quoted;
+      seenContent = true;
     } else if (!quoted && (ch === '\n' || ch === '\r')) {
-      break;
+      if (seenContent) {
+        break;
+      }
     } else if (!quoted && ch === ';') {
       semicolons++;
+      seenContent = true;
     } else if (!quoted && ch === ',') {
       commas++;
+      seenContent = true;
+    } else if (ch.trim() !== '') {
+      seenContent = true;
     }
   }
   return semicolons > commas ? ';' : ',';
