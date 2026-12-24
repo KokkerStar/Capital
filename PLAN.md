@@ -185,6 +185,7 @@ Każde zadanie: osobna specyfikacja `docs/tasks/TNN-slug.md`, osobny PR, zielone
 | T34 | Pulpit budżetu: słupki wykonania i planu w miesiącach oraz pierścienie kategorii (wykresy z arkusza) | sumy wykresów = tabele; na telefonie jeden pierścień naraz, 0 px przewijania strony |
 | T35 | Te same wykresy budżetu na głównym Pulpicie, pod kapitałem | liczby zgodne z „Budżet → Pulpit → Cały rok” |
 | T36 | Pierścienie kategorii pokazują podział planu, dopóki w okresie nie ma transakcji | podpis „Plan”; po pierwszej transakcji wykonanie |
+| T37 | Główny Pulpit: wykres kapitału netto w czasie z historii wycen | ostatni punkt = kapitał netto; 0 px przewijania strony przy 360 px |
 
 ## 8. Decyzje
 
@@ -233,3 +234,4 @@ Format: `D<n> · data · decyzja · uzasadnienie · status`. Status `zatwierdzon
 | D36 | Wykresy budżetu na pulpicie (T34), zmienia D32: pod kartą kapitału wracają cztery wykresy z arkusza. Słupki pokazują zawsze cały wybrany rok, z wykonaniem na tle planu; pierścienie (5 kategorii i „Pozostałe”) wybrany okres. Na telefonie jeden pierścień naraz, z przełącznikiem. Kolory rodzajów z arkusza: zielony, różowy, niebieski. „Transakcje” nadal bez wykresów. Bez zmian schematu i kopii | zlecona wprost przez Człowieka (2026-12-24), szczegóły do potwierdzenia w PR |
 | D37 | Główny Pulpit (T35) pokazuje pod kapitałem te same wykresy budżetu co „Budżet → Pulpit” (D36), zawsze dla całego bieżącego roku i bez wyboru okresu; w „Budżecie” wykresy zostają. Bez danych budżetu nic się nie pokazuje. Bez zmian schematu i kopii | zlecona wprost przez Człowieka (2026-12-24), okres do potwierdzenia w PR |
 | D38 | Pierścienie kategorii (T36): gdy w okresie nie ma żadnego wykonania, wszystkie trzy pokazują podział **planu**, z podpisem „Plan”. Pierwsza transakcja w okresie przełącza całą kartę na wykonanie; plan i wykonanie nigdy nie są w jednej karcie razem. Uzupełnia D36 i D37 | zatwierdzona (2026-12-24) |
+| D39 | Kapitał w czasie (T37), uzupełnia D32: wykres liniowy na głównym Pulpicie, pod alokacją. Jeden punkt na każdy dzień z wyceną; pozycja liczy się od pierwszej wyceny i między wycenami zachowuje ostatnią wartość. Zakres pozycji jak w kapitale netto (bez zarchiwizowanych), więc ostatni punkt zawsze się z nim zgadza. Cała historia, bez wyboru zakresu; wpłat i zysków wykres nie rozróżnia. Bez zmian schematu i kopii | zlecona wprost przez Człowieka (2026-12-24), szczegóły do potwierdzenia w PR |

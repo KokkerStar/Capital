@@ -108,6 +108,7 @@ describe('DashboardScreen (via App)', () => {
     expect(screen.getByTestId('net-capital')).toHaveTextContent('0,00 zł');
     expect(screen.getByText(texts.noValuationsYet)).toBeInTheDocument();
     expect(screen.getByText(texts.emptyDashboardHint)).toBeInTheDocument();
+    expect(screen.queryByText(texts.capitalHistoryTitle)).not.toBeInTheDocument();
 
     const goBtn = screen.getByRole('button', { name: texts.goToClassesButton });
     await user.click(goBtn);
@@ -192,6 +193,32 @@ describe('DashboardScreen (via App)', () => {
     expect(screen.getByText('75,00%')).toBeInTheDocument();
     expect(screen.getByText('25,00%')).toBeInTheDocument();
     expect(screen.getByText('Bez wyceny: Portfel sprzętowy')).toBeInTheDocument();
+  });
+
+  it('shows a hint after one valuation day and net capital over time after two', async () => {
+    const user = userEvent.setup();
+    render(<App dbName={nextDbName()} />);
+
+    await user.click(await screen.findByRole('button', { name: texts.goToClassesButton }));
+    await addHoldingInClass(user, 'Akcje', 'ETF Global');
+    await addValuationToHolding(user, 'ETF Global', '750,00', '2026-12-10');
+    await user.click(screen.getByRole('button', { name: texts.navDashboard }));
+    expect(await screen.findByText(texts.capitalHistoryHint)).toBeInTheDocument();
+    expect(screen.queryByTestId('capital-history')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: texts.navClasses }));
+    await addHoldingInClass(user, 'Gotówka', 'Karta kredytowa');
+    await addValuationToHolding(user, 'Karta kredytowa', '-200,00', '2026-12-16');
+    await user.click(screen.getByRole('button', { name: texts.navDashboard }));
+
+    const table = await screen.findByRole('table', { name: texts.capitalHistoryTitle });
+    expect(screen.getByTestId('capital-history')).toBeInTheDocument();
+    expect(screen.queryByText(texts.capitalHistoryHint)).not.toBeInTheDocument();
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows.map((row) => row.textContent?.replace(/\s/g, ' '))).toEqual([
+      '10.12.2026750,00 zł',
+      '16.12.2026550,00 zł',
+    ]);
   });
 
   it('shows role="alert" with unknownError instead of loading when snapshot fails (A3)', async () => {
