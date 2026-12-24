@@ -4,6 +4,7 @@ import { BackupScreen } from './BackupScreen';
 import { BudgetScreen } from './BudgetScreen';
 import { ClassesScreen } from './ClassesScreen';
 import { DashboardScreen } from './DashboardScreen';
+import { IconButton } from './IconButton';
 import { ThemeToggle } from './ThemeToggle';
 import { texts } from './texts';
 
@@ -14,7 +15,6 @@ const NAV_ITEMS: readonly { view: AppView; short: string; rest: string }[] = [
   { view: 'dashboard', short: texts.navDashboard, rest: '' },
   { view: 'classes', ...splitLabel(texts.navClasses) },
   { view: 'budget', short: texts.navBudget, rest: '' },
-  { view: 'backup', ...splitLabel(texts.navBackup) },
 ];
 
 function splitLabel(label: string): { short: string; rest: string } {
@@ -36,6 +36,15 @@ function AppContent(): JSX.Element {
           <h1>{texts.appTitle}</h1>
         </div>
         <ThemeToggle />
+        {!isOutdated ? (
+          <IconButton
+            icon="gear"
+            label={texts.navBackup}
+            title={texts.navBackup}
+            aria-current={view === 'backup' ? 'page' : undefined}
+            onClick={() => setView('backup')}
+          />
+        ) : null}
         {!isOutdated ? (
           <nav className="app-nav" aria-label={texts.navLabel}>
             {NAV_ITEMS.map((item) => (

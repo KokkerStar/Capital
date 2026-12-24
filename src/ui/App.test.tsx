@@ -40,7 +40,7 @@ describe('App', () => {
       within(screen.getByRole('navigation'))
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual([texts.navDashboard, texts.navClasses, texts.navBudget, texts.navBackup]);
+    ).toEqual([texts.navDashboard, texts.navClasses, texts.navBudget]);
     for (const name of ['Klasy i pozycje', 'Kopia zapasowa']) {
       expect(screen.getByRole('button', { name })).toHaveAttribute('aria-label', name);
     }
@@ -48,10 +48,13 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: texts.navClasses }));
     expect(await screen.findByRole('heading', { name: 'Akcje' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: texts.navBackup }));
+    const gear = screen.getByRole('button', { name: texts.navBackup });
+    expect(gear).not.toHaveAttribute('aria-current');
+    await user.click(gear);
     expect(
       await screen.findByRole('heading', { level: 2, name: texts.backupTitle }),
     ).toBeInTheDocument();
+    expect(gear).toHaveAttribute('aria-current', 'page');
   });
 
   it('shows outdated alert without screen navigation when another tab upgrades the database (A2)', async () => {
@@ -72,5 +75,6 @@ describe('App', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(texts.outdatedError);
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: texts.navBackup })).not.toBeInTheDocument();
   });
 });
