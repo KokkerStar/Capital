@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-24 (razem z D8) · plan: [`T18-import-parser.plan.md`](T18-import-parser.plan.md)
+`done` · zmergowane w PR #39 (2026-12-24) · plan: [`T18-import-parser.plan.md`](T18-import-parser.plan.md)
 
 ## Cel
 
