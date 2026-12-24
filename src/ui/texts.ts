@@ -1,5 +1,7 @@
 import {
   pluralPl,
+  type BudgetKind,
+  type BudgetValidationCode,
   type AmountParseError,
   type BackupCounts,
   type BackupIssue,
@@ -22,6 +24,7 @@ export const texts = {
   navDashboard: 'Pulpit',
   navClasses: 'Klasy i pozycje',
   navBackup: 'Kopia zapasowa',
+  navBudget: 'Budżet',
 
   backupTitle: 'Kopia zapasowa',
   backupDescription:
@@ -252,4 +255,69 @@ export function backupPreviewSummary(formattedDate: string | null, counts: Backu
 
 export function backupPreviewWarning(counts: BackupCounts): string {
   return `Wczytanie zastąpi wszystkie obecne dane (${formatBackupCounts(counts)}).`;
+}
+
+export const budgetTexts = {
+  title: 'Budżet',
+  tabsLabel: 'Sekcje budżetu',
+  tabCategories: 'Kategorie',
+  tabSettings: 'Ustawienia',
+  loading: 'Wczytywanie…',
+  kindTitles: { income: 'Wpływy', expense: 'Wydatki', savings: 'Oszczędności' } as Record<
+    BudgetKind,
+    string
+  >,
+  emptyKind: 'Brak kategorii w tej grupie.',
+  newCategoryLabel: 'Nowa kategoria',
+  addButton: 'Dodaj',
+  categoryNameLabel: 'Nazwa kategorii',
+  renameButton: 'Zmień nazwę',
+  moveUpButton: 'W górę',
+  moveDownButton: 'W dół',
+  archivedTitle: 'Zarchiwizowane',
+  commandError: 'Nie udało się zapisać zmiany. Spróbuj ponownie.',
+  settingsLegend: 'Ustawienia budżetu',
+  startYearLabel: 'Rok startowy',
+  shiftEnabledLabel: 'Przesuwaj późne wpływy na następny miesiąc',
+  shiftFromDayLabel: 'Od dnia miesiąca',
+  savingsRateLegend: 'Stopa oszczędności',
+  savingsRateAllocated: 'Odłożone ÷ wpływy',
+  savingsRateNotSpent: '(Wpływy − wydatki) ÷ wpływy',
+  settingsSaved: 'Zapisano ustawienia budżetu.',
+  errors: {
+    required: 'Podaj nazwę.',
+    tooLong: 'Nazwa może mieć najwyżej 60 znaków.',
+    duplicateName: 'Taka kategoria już istnieje w tej grupie.',
+    outOfRange: 'Wartość poza zakresem.',
+    fallback: 'Nieprawidłowa wartość.',
+  },
+} as const;
+
+export function budgetValidationMessage(code: BudgetValidationCode): string {
+  switch (code) {
+    case 'required':
+      return budgetTexts.errors.required;
+    case 'tooLong':
+      return budgetTexts.errors.tooLong;
+    case 'duplicateName':
+      return budgetTexts.errors.duplicateName;
+    case 'outOfRange':
+      return budgetTexts.errors.outOfRange;
+    default:
+      return budgetTexts.errors.fallback;
+  }
+}
+
+export function budgetActionLabel(
+  action: 'rename' | 'up' | 'down' | 'archive' | 'restore',
+  name: string,
+): string {
+  const labels = {
+    rename: budgetTexts.renameButton,
+    up: budgetTexts.moveUpButton,
+    down: budgetTexts.moveDownButton,
+    archive: texts.archiveButton,
+    restore: texts.restoreButton,
+  } as const;
+  return `${labels[action]}: ${name}`;
 }
