@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · czeka na akceptację Człowieka (razem z D24)
+`approved` · zaakceptowane przez Człowieka 2026-12-24 (razem z D24) · plan: [`T21-import-wizard.plan.md`](T21-import-wizard.plan.md)
 
 ## Cel
 
