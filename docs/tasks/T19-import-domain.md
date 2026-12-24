@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-24 (razem z D22) · plan: [`T19-import-domain.plan.md`](T19-import-domain.plan.md)
+`done` · zmergowane w PR #41 (2026-12-24) · plan: [`T19-import-domain.plan.md`](T19-import-domain.plan.md)
 
 ## Cel
 
