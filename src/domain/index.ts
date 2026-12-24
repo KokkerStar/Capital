@@ -70,6 +70,7 @@ export type {
 } from './budget/types';
 export { defaultBudgetSettings } from './budget/defaults';
 export {
+  isDuplicateCategoryName,
   validateBudgetCategory,
   validateBudgetSettings,
   validatePlanEntry,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { err, ok } from '../shared/result';
 import type { BudgetKind } from './types';
 import {
+  isDuplicateCategoryName,
   validateBudgetCategory,
   validateBudgetSettings,
   validatePlanEntry,
@@ -267,5 +268,25 @@ describe('budget validation', () => {
       };
       expect(validateBudgetSettings(settings)).toEqual(ok(settings));
     });
+  });
+});
+
+describe('isDuplicateCategoryName', () => {
+  const existing = [
+    { id: 'b', kind: 'expense' as const, name: 'Wydatek B', archived: false },
+    { id: 'z', kind: 'expense' as const, name: 'Zarchiwizowany Z', archived: true },
+    { id: 'w', kind: 'income' as const, name: 'Wpływ A', archived: false },
+  ];
+
+  it('detects the same name in the same kind after trim, ignoring case', () => {
+    expect(isDuplicateCategoryName(' wydatek b ', 'expense', existing)).toBe(true);
+    expect(isDuplicateCategoryName('WPŁYW A', 'income', existing)).toBe(true);
+  });
+
+  it('ignores another kind, archived categories and the excluded own record', () => {
+    expect(isDuplicateCategoryName('Wydatek B', 'savings', existing)).toBe(false);
+    expect(isDuplicateCategoryName('Zarchiwizowany Z', 'expense', existing)).toBe(false);
+    expect(isDuplicateCategoryName('Wydatek B', 'expense', existing, 'b')).toBe(false);
+    expect(isDuplicateCategoryName('Wydatek C', 'expense', existing)).toBe(false);
   });
 });
