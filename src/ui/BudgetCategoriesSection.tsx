@@ -9,7 +9,10 @@ import {
   type Holding,
 } from '../domain';
 import { linkLabel, linkOptions, linkToValue, valueToLink } from './capitalLinkData';
+import { DeletionSlot } from './DeletePanel';
+import { categoryDeletion } from './deletionTargets';
 import { IconButton } from './IconButton';
+import { useDeletion, type Deletion } from './useDeletion';
 import { budgetActionLabel, budgetTexts, budgetValidationMessage, texts } from './texts';
 
 interface CapitalTargets {
@@ -233,8 +236,12 @@ function CategoryRow({
   isFirst,
   isLast,
   targets,
+  deletion,
+  focusHeading,
 }: {
   category: BudgetCategory;
+  deletion: Deletion;
+  focusHeading: () => void;
   isFirst: boolean;
   isLast: boolean;
   /** Tylko dla kategorii oszczędności: cele powiązania z kapitałem (D20). */
@@ -247,6 +254,7 @@ function CategoryRow({
   const upRef = useRef<HTMLButtonElement>(null);
   const downRef = useRef<HTMLButtonElement>(null);
   const movedRef = useRef<'up' | 'down' | null>(null);
+  const target = categoryDeletion(service, category);
 
   // Przestawienie wiersza w DOM gubi fokus; na skraju listy przechodzi na drugą strzałkę (D27).
   useLayoutEffect(() => {
@@ -356,7 +364,20 @@ function CategoryRow({
           label={budgetActionLabel('archive', category.name)}
           onClick={() => void run(() => service.setBudgetCategoryArchived(category.id, true))}
         />
+        <IconButton
+          icon="delete"
+          danger
+          title={texts.deleteButton}
+          label={budgetActionLabel('delete', category.name)}
+          onClick={(event) => void deletion.start(target, event.currentTarget)}
+        />
       </div>
+      <DeletionSlot
+        deletion={deletion}
+        target={target}
+        onRemoved={focusHeading}
+        onArchive={() => service.setBudgetCategoryArchived(category.id, true)}
+      />
       {failed ? (
         <p className="field-error command-error" role="alert">
           {budgetTexts.commandError}
@@ -370,7 +391,13 @@ function KindSection({
   kind,
   categories,
   targets,
+  deletion,
+  focusHeading,
+  headingRef,
 }: {
+  deletion: Deletion;
+  focusHeading: () => void;
+  headingRef: (element: HTMLHeadingElement | null) => void;
   kind: BudgetKind;
   categories: BudgetCategory[];
   targets: CapitalTargets;
@@ -380,7 +407,9 @@ function KindSection({
 
   return (
     <section className="class-card budget-kind" aria-labelledby={headingId}>
-      <h3 id={headingId}>{budgetTexts.kindTitles[kind]}</h3>
+      <h3 id={headingId} ref={headingRef} tabIndex={-1}>
+        {budgetTexts.kindTitles[kind]}
+      </h3>
       {categories.length === 0 ? (
         <p className="empty-hint">{budgetTexts.emptyKind}</p>
       ) : (
@@ -392,6 +421,8 @@ function KindSection({
               isFirst={index === 0}
               isLast={index === categories.length - 1}
               targets={kind === 'savings' ? targets : undefined}
+              deletion={deletion}
+              focusHeading={focusHeading}
             />
           ))}
         </ul>
@@ -416,7 +447,11 @@ function KindSection({
 function ArchivedCategories({
   categories,
   targets,
+  deletion,
+  focusHeading,
 }: {
+  deletion: Deletion;
+  focusHeading: (kind: BudgetKind) => void;
   categories: BudgetCategory[];
   targets: CapitalTargets;
 }): JSX.Element | null {
@@ -448,29 +483,44 @@ function ArchivedCategories({
         {budgetTexts.archivedTitle} ({categories.length})
       </summary>
       <ul className="archived-list">
-        {categories.map((category) => (
-          <li key={category.id} className="archived-item">
-            <span className="archived-name">
-              {category.name} · {budgetTexts.kindTitles[category.kind]}
-              {category.kind === 'savings' ? (
-                <span className="budget-link">{linkText(category, targets)}</span>
+        {categories.map((category) => {
+          const target = categoryDeletion(service, category);
+          return (
+            <li key={category.id} className="archived-item">
+              <span className="archived-name">
+                {category.name} · {budgetTexts.kindTitles[category.kind]}
+                {category.kind === 'savings' ? (
+                  <span className="budget-link">{linkText(category, targets)}</span>
+                ) : null}
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                aria-label={budgetActionLabel('restore', category.name)}
+                onClick={() => void restore(category)}
+              >
+                {texts.restoreButton}
+              </button>
+              <IconButton
+                icon="delete"
+                danger
+                title={texts.deleteButton}
+                label={budgetActionLabel('delete', category.name)}
+                onClick={(event) => void deletion.start(target, event.currentTarget)}
+              />
+              <DeletionSlot
+                deletion={deletion}
+                target={target}
+                onRemoved={() => focusHeading(category.kind)}
+              />
+              {errors[category.id] ? (
+                <p className="field-error archived-item-error" role="alert">
+                  {errors[category.id]}
+                </p>
               ) : null}
-            </span>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              aria-label={budgetActionLabel('restore', category.name)}
-              onClick={() => void restore(category)}
-            >
-              {texts.restoreButton}
-            </button>
-            {errors[category.id] ? (
-              <p className="field-error archived-item-error" role="alert">
-                {errors[category.id]}
-              </p>
-            ) : null}
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
     </details>
   );
@@ -480,6 +530,12 @@ export function BudgetCategoriesSection(): JSX.Element {
   const categories = useBudgetCategories({ includeArchived: true });
   const assetClasses = useAssetClasses({ includeArchived: true });
   const holdings = useHoldings({ includeArchived: true });
+  const deletion = useDeletion();
+  const headingsRef = useRef<Partial<Record<BudgetKind, HTMLHeadingElement | null>>>({});
+
+  function focusHeading(kind: BudgetKind): void {
+    headingsRef.current[kind]?.focus();
+  }
 
   if (categories === undefined || assetClasses === undefined || holdings === undefined) {
     return (
@@ -501,9 +557,19 @@ export function BudgetCategoriesSection(): JSX.Element {
           kind={kind}
           categories={active.filter((category) => category.kind === kind)}
           targets={targets}
+          deletion={deletion}
+          focusHeading={() => focusHeading(kind)}
+          headingRef={(element) => {
+            headingsRef.current[kind] = element;
+          }}
         />
       ))}
-      <ArchivedCategories categories={archived} targets={targets} />
+      <ArchivedCategories
+        categories={archived}
+        targets={targets}
+        deletion={deletion}
+        focusHeading={focusHeading}
+      />
     </div>
   );
 }

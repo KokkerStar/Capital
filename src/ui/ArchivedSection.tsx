@@ -1,6 +1,9 @@
-import { useId, useState, type JSX } from 'react';
+import { useId, useRef, useState, type JSX } from 'react';
 import type { AssetClass, Holding } from '../domain';
+import { DeletionSlot } from './DeletePanel';
+import { IconButton } from './IconButton';
 import { itemLabel, texts } from './texts';
+import type { Deletion, DeletionTarget } from './useDeletion';
 
 interface ArchivedSectionProps {
   archivedClasses: AssetClass[];
@@ -8,6 +11,9 @@ interface ArchivedSectionProps {
   classNamesById: ReadonlyMap<string, string>;
   onRestoreClass: (id: string) => Promise<void>;
   onRestoreHolding: (id: string) => Promise<void>;
+  deletion: Deletion;
+  classDeletionTarget: (assetClass: AssetClass) => DeletionTarget;
+  holdingDeletionTarget: (holding: Holding) => DeletionTarget;
 }
 
 export function ArchivedSection({
@@ -16,8 +22,13 @@ export function ArchivedSection({
   classNamesById,
   onRestoreClass,
   onRestoreHolding,
+  deletion,
+  classDeletionTarget,
+  holdingDeletionTarget,
 }: ArchivedSectionProps): JSX.Element {
   const headingId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const focusHeading = (): void => headingRef.current?.focus();
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const isEmpty = archivedClasses.length === 0 && archivedHoldings.length === 0;
 
@@ -41,7 +52,7 @@ export function ArchivedSection({
 
   return (
     <section className="archived-section" aria-labelledby={headingId}>
-      <h3 id={headingId} className="archived-title">
+      <h3 id={headingId} ref={headingRef} tabIndex={-1} className="archived-title">
         {texts.archivedSectionTitle}
       </h3>
 
@@ -53,33 +64,44 @@ export function ArchivedSection({
             <div className="archived-group">
               <h4 className="archived-subtitle">{texts.archivedClassesTitle}</h4>
               <ul className="archived-list">
-                {archivedClasses.map((assetClass) => (
-                  <li key={assetClass.id} className="archived-item">
-                    <div className="class-title-group">
-                      <span
-                        className="color-dot"
-                        style={{ backgroundColor: assetClass.color }}
-                        aria-hidden="true"
+                {archivedClasses.map((assetClass) => {
+                  const target = classDeletionTarget(assetClass);
+                  return (
+                    <li key={assetClass.id} className="archived-item">
+                      <div className="class-title-group">
+                        <span
+                          className="color-dot"
+                          style={{ backgroundColor: assetClass.color }}
+                          aria-hidden="true"
+                        />
+                        <span className="archived-name">{assetClass.name}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        aria-label={itemLabel('restore', 'class', assetClass.name)}
+                        onClick={() => {
+                          void handleRestoreClass(assetClass.id);
+                        }}
+                      >
+                        {texts.restoreButton}
+                      </button>
+                      <IconButton
+                        icon="delete"
+                        danger
+                        title={texts.deleteButton}
+                        label={itemLabel('delete', 'class', assetClass.name)}
+                        onClick={(event) => void deletion.start(target, event.currentTarget)}
                       />
-                      <span className="archived-name">{assetClass.name}</span>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      aria-label={itemLabel('restore', 'class', assetClass.name)}
-                      onClick={() => {
-                        void handleRestoreClass(assetClass.id);
-                      }}
-                    >
-                      {texts.restoreButton}
-                    </button>
-                    {failedKey === `class:${assetClass.id}` ? (
-                      <p className="field-error archived-item-error" role="alert">
-                        {texts.commandError}
-                      </p>
-                    ) : null}
-                  </li>
-                ))}
+                      <DeletionSlot deletion={deletion} target={target} onRemoved={focusHeading} />
+                      {failedKey === `class:${assetClass.id}` ? (
+                        <p className="field-error archived-item-error" role="alert">
+                          {texts.commandError}
+                        </p>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ) : null}
@@ -90,6 +112,7 @@ export function ArchivedSection({
               <ul className="archived-list">
                 {archivedHoldings.map((holding) => {
                   const className = classNamesById.get(holding.assetClassId);
+                  const target = holdingDeletionTarget(holding);
                   return (
                     <li key={holding.id} className="archived-item">
                       <div className="holding-info">
@@ -107,6 +130,14 @@ export function ArchivedSection({
                       >
                         {texts.restoreButton}
                       </button>
+                      <IconButton
+                        icon="delete"
+                        danger
+                        title={texts.deleteButton}
+                        label={itemLabel('delete', 'holding', holding.name)}
+                        onClick={(event) => void deletion.start(target, event.currentTarget)}
+                      />
+                      <DeletionSlot deletion={deletion} target={target} onRemoved={focusHeading} />
                       {failedKey === `holding:${holding.id}` ? (
                         <p className="field-error archived-item-error" role="alert">
                           {texts.commandError}

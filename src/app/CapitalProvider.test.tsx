@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { StrictMode, type JSX } from 'react';
+import { StrictMode, useEffect, type JSX } from 'react';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -898,6 +898,60 @@ describe('CapitalProvider', () => {
     await waitFor(() => {
       expect(screen.getByTestId('tx')).toHaveTextContent('count:0');
     });
+  });
+
+  it('refreshes after a deletion and stays put when the item is in use', async () => {
+    const dbName = nextDbName();
+    let capturedService: CapitalService | undefined;
+    const seen: unknown[] = [];
+
+    function CategoryProbe(): JSX.Element {
+      const items = useBudgetCategories();
+      useEffect(() => {
+        seen.push(items);
+      }, [items]);
+      return <span data-testid="cat">{items === undefined ? 'loading' : items.length}</span>;
+    }
+
+    render(
+      <CapitalProvider dbName={dbName}>
+        <Probe
+          onService={(service) => {
+            capturedService = service;
+          }}
+        />
+        <CategoryProbe />
+      </CapitalProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('cat')).toHaveTextContent('0'));
+
+    let freeId = '';
+    let usedId = '';
+    await act(async () => {
+      const free = await capturedService!.createBudgetCategory({ kind: 'income', name: 'A' });
+      const used = await capturedService!.createBudgetCategory({ kind: 'income', name: 'B' });
+      if (!free.ok || !used.ok) throw new Error('setup');
+      freeId = free.value.id;
+      usedId = used.value.id;
+      await capturedService!.addTransaction({
+        date: '2026-03-01',
+        kind: 'income',
+        categoryId: usedId,
+        amountMinor: 100,
+      });
+    });
+    await waitFor(() => expect(screen.getByTestId('cat')).toHaveTextContent('2'));
+
+    const before = seen.length;
+    await act(async () => {
+      expect((await capturedService!.deleteBudgetCategory(usedId)).status).toBe('inUse');
+    });
+    expect(seen).toHaveLength(before);
+
+    await act(async () => {
+      expect((await capturedService!.deleteBudgetCategory(freeId)).status).toBe('deleted');
+    });
+    await waitFor(() => expect(screen.getByTestId('cat')).toHaveTextContent('1'));
   });
 
   it('re-renders transactions, categories and import batches after commitTransactionImport and undoImportBatch', async () => {

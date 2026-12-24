@@ -42,3 +42,15 @@ export {
   type ImportBatchDeletion,
   type ImportBatchWrite,
 } from './importBatches';
+export {
+  deleteAssetClass,
+  deleteBudgetCategory,
+  deleteHolding,
+  getAssetClassUsage,
+  getCategoryUsage,
+  getHoldingUsage,
+  type AssetClassUsage,
+  type CategoryUsage,
+  type DeletionResult,
+  type HoldingUsage,
+} from './deletions';
