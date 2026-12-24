@@ -9,6 +9,9 @@ import {
 import {
   addMonths,
   BASE_CURRENCY,
+  clampToStartYear,
+  firstBudgetMonth,
+  firstDayOf,
   formatIsoDate,
   formatMoney,
   formatAmountInput,
@@ -16,6 +19,7 @@ import {
   periodRange,
   type BudgetCategory,
   type BudgetKind,
+  type IsoDate,
   type IsoMonth,
   type Transaction,
 } from '../domain';
@@ -47,6 +51,7 @@ function sortCategories(categories: readonly BudgetCategory[]): BudgetCategory[]
 interface RowProps {
   row: TransactionRow;
   categories: readonly BudgetCategory[];
+  minDate: IsoDate;
   editing: boolean;
   confirming: boolean;
   onEdit: () => void;
@@ -59,6 +64,7 @@ interface RowProps {
 function TransactionItem({
   row,
   categories,
+  minDate,
   editing,
   confirming,
   onEdit,
@@ -87,6 +93,7 @@ function TransactionItem({
             details: tx.details ?? '',
           }}
           categories={categories}
+          minDate={minDate}
           currentCategoryId={tx.categoryId}
           onSubmit={(draft) => service.updateTransaction(tx.id, draft)}
           onSaved={(saved) => onCloseEdit(saved)}
@@ -171,7 +178,11 @@ function TransactionItem({
 export function BudgetTransactionsSection(): JSX.Element {
   const service = useCapitalService();
   const today = useToday();
-  const [month, setMonth] = useState<IsoMonth>(() => monthOf(today));
+  const [selectedMonth, setMonth] = useState<IsoMonth>(() => monthOf(today));
+  const settings = useBudgetSettings();
+  const month = settings
+    ? clampToStartYear(selectedMonth, settings.budgetStartYear)
+    : selectedMonth;
   const [kindFilter, setKindFilter] = useState<BudgetKind | ''>('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [adding, setAdding] = useState(false);
@@ -183,7 +194,6 @@ export function BudgetTransactionsSection(): JSX.Element {
   const monthEnd = periodRange({ kind: 'month', month }).end;
   const transactions = useTransactions({ to: monthEnd });
   const categories = useBudgetCategories({ includeArchived: true });
-  const settings = useBudgetSettings();
 
   if (!transactions || !categories || !settings) {
     return <p className="empty-hint">{budgetTexts.loading}</p>;
@@ -192,6 +202,8 @@ export function BudgetTransactionsSection(): JSX.Element {
     return <p className="empty-hint">{budgetTexts.txNoCategories}</p>;
   }
 
+  const firstMonth = firstBudgetMonth(settings.budgetStartYear);
+  const minDate = firstDayOf(firstMonth);
   const sorted = sortCategories(categories);
   const filter: { kind?: BudgetKind; categoryId?: string } = {};
   if (kindFilter !== '') filter.kind = kindFilter;
@@ -207,7 +219,7 @@ export function BudgetTransactionsSection(): JSX.Element {
   const balanceMonth = view.totals.balanceMinor;
 
   function changeMonth(delta: number): void {
-    setMonth((m) => addMonths(m, delta));
+    setMonth(addMonths(month, delta));
     setEditingId(null);
     setConfirmingId(null);
   }
@@ -227,6 +239,7 @@ export function BudgetTransactionsSection(): JSX.Element {
           type="button"
           className="btn btn-secondary"
           aria-label={budgetTexts.previousMonth}
+          disabled={month <= firstMonth}
           onClick={() => changeMonth(-1)}
         >
           ‹
@@ -293,7 +306,14 @@ export function BudgetTransactionsSection(): JSX.Element {
       {adding ? (
         <TransactionForm
           legend={budgetTexts.txFormAddLegend}
-          initial={{ date: today, kind: 'expense', categoryId: '', amount: '', details: '' }}
+          initial={{
+            date: today < minDate ? minDate : today,
+            kind: 'expense',
+            categoryId: '',
+            amount: '',
+            details: '',
+          }}
+          minDate={minDate}
           categories={categories}
           onSubmit={(draft) => service.addTransaction(draft)}
           onSaved={(saved) => {
@@ -336,6 +356,7 @@ export function BudgetTransactionsSection(): JSX.Element {
               key={row.transaction.id}
               row={row}
               categories={categories}
+              minDate={minDate}
               editing={editingId === row.transaction.id}
               confirming={confirmingId === row.transaction.id}
               onEdit={() => {

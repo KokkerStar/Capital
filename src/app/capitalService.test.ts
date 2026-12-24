@@ -842,6 +842,29 @@ describe('capitalService', () => {
       expect((await service.getSettings()).budget).toBeUndefined();
     });
 
+    it('reaches back to the oldest data by default, but keeps a saved start year', async () => {
+      const futureService = createCapitalService(db, { ...deps, today: () => '2027-01-01' });
+      const category = await service.createBudgetCategory({ kind: 'expense', name: 'Wydatek A' });
+      if (!category.ok) throw new Error('setup');
+      const categoryId = category.value.id;
+
+      await service.addTransaction({
+        date: '2026-12-10',
+        kind: 'expense',
+        categoryId,
+        amountMinor: 100,
+      });
+      expect((await futureService.getBudgetSettings()).budgetStartYear).toBe(2026);
+      await service.setPlanAmount(categoryId, '2025-03', 100);
+      const defaults = await futureService.getBudgetSettings();
+      expect(defaults.budgetStartYear).toBe(2025);
+
+      await service.updateBudgetSettings({ ...defaults, budgetStartYear: 2027 });
+      expect((await futureService.getBudgetSettings()).budgetStartYear).toBe(2027);
+      expect(await service.listTransactions()).toHaveLength(1);
+      expect(await service.listPlanEntries({ year: 2025 })).toHaveLength(1);
+    });
+
     it('saves valid settings and rejects fromDay 0 without saving', async () => {
       const input = {
         budgetStartYear: 2025,

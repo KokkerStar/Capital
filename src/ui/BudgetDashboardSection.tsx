@@ -120,12 +120,20 @@ export function BudgetDashboardSection({
   onGoToClasses: () => void;
 }): JSX.Element {
   const today = useToday();
-  const [year, setYear] = useState(() => Number(today.slice(0, 4)));
-  const [month, setMonth] = useState(() => today.slice(5, 7));
+  const settings = useBudgetSettings();
+  // `month` pusty = cały rok
+  const [selected, setSelected] = useState(() => ({
+    year: Number(today.slice(0, 4)),
+    month: today.slice(5, 7),
+  }));
+  const startYear = settings?.budgetStartYear;
+  const { year, month } =
+    startYear !== undefined && selected.year < startYear
+      ? { year: startYear, month: selected.month === '' ? '' : '01' }
+      : selected;
   const categories = useBudgetCategories({ includeArchived: true });
   const planEntries = usePlanEntries(year);
   const transactions = useTransactions();
-  const settings = useBudgetSettings();
 
   const period: BudgetPeriod = useMemo(
     () =>
@@ -172,7 +180,8 @@ export function BudgetDashboardSection({
             type="button"
             className="btn btn-secondary"
             aria-label={budgetTexts.previousYear}
-            onClick={() => setYear((y) => y - 1)}
+            disabled={startYear === undefined || year <= startYear}
+            onClick={() => setSelected({ year: year - 1, month })}
           >
             ‹
           </button>
@@ -183,14 +192,18 @@ export function BudgetDashboardSection({
             type="button"
             className="btn btn-secondary"
             aria-label={budgetTexts.nextYear}
-            onClick={() => setYear((y) => y + 1)}
+            onClick={() => setSelected({ year: year + 1, month })}
           >
             ›
           </button>
         </div>
         <div className="field">
           <label htmlFor="dash-period">{budgetTexts.dashPeriodLabel}</label>
-          <select id="dash-period" value={month} onChange={(e) => setMonth(e.target.value)}>
+          <select
+            id="dash-period"
+            value={month}
+            onChange={(e) => setSelected({ year, month: e.target.value })}
+          >
             <option value="">{budgetTexts.dashWholeYear}</option>
             {budgetTexts.monthLong.map((name, index) => (
               <option key={name} value={String(index + 1).padStart(2, '0')}>

@@ -1,8 +1,16 @@
 import { useId, useLayoutEffect, useRef, useState, type JSX } from 'react';
-import { useBudgetCategories, useCapitalService, usePlanEntries, useToday } from '../app';
+import {
+  useBudgetCategories,
+  useBudgetSettings,
+  useCapitalService,
+  usePlanEntries,
+  useToday,
+} from '../app';
 import {
   addMonths,
   BASE_CURRENCY,
+  clampToStartYear,
+  firstBudgetMonth,
   formatMoney,
   monthOf,
   type IsoMonth,
@@ -232,12 +240,21 @@ export function BudgetPlanSection(): JSX.Element {
   const [range, setRange] = useState<PlanRange>('month');
   const [mode, setMode] = useState<'view' | 'edit'>('view');
   // Jeden stan dla obu zakresów: rok przesuwa się o 12 miesięcy.
-  const [month, setMonth] = useState<IsoMonth>(() => monthOf(today));
+  const [selectedMonth, setMonth] = useState<IsoMonth>(() => monthOf(today));
+  const settings = useBudgetSettings();
+  const month = settings
+    ? clampToStartYear(selectedMonth, settings.budgetStartYear)
+    : selectedMonth;
   const year = Number(month.slice(0, 4));
   const categories = useBudgetCategories({ includeArchived: true });
   const entries = usePlanEntries(year);
 
   const step = range === 'year' ? 12 : 1;
+  const atStart =
+    !settings ||
+    (range === 'year'
+      ? year <= settings.budgetStartYear
+      : month <= firstBudgetMonth(settings.budgetStartYear));
   const toolbar = (
     <div className="plan-toolbar">
       <Segmented
@@ -257,7 +274,8 @@ export function BudgetPlanSection(): JSX.Element {
           type="button"
           className="btn btn-secondary"
           aria-label={range === 'year' ? budgetTexts.previousYear : budgetTexts.previousMonth}
-          onClick={() => setMonth((m) => addMonths(m, -step))}
+          disabled={atStart}
+          onClick={() => setMonth(addMonths(month, -step))}
         >
           ‹
         </button>
@@ -272,7 +290,7 @@ export function BudgetPlanSection(): JSX.Element {
           type="button"
           className="btn btn-secondary"
           aria-label={range === 'year' ? budgetTexts.nextYear : budgetTexts.nextMonth}
-          onClick={() => setMonth((m) => addMonths(m, step))}
+          onClick={() => setMonth(addMonths(month, step))}
         >
           ›
         </button>
@@ -280,7 +298,7 @@ export function BudgetPlanSection(): JSX.Element {
     </div>
   );
 
-  if (categories === undefined || entries === undefined) {
+  if (categories === undefined || entries === undefined || settings === undefined) {
     return (
       <div className="budget-plan">
         {toolbar}

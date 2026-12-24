@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-24 · plan: [`T30-budget-dashboard-capital.plan.md`](T30-budget-dashboard-capital.plan.md).
+`done` · PR #57 zmergowany 2026-12-24 (`2391f97`) · plan: [`T30-budget-dashboard-capital.plan.md`](T30-budget-dashboard-capital.plan.md).
 
 ## Cel
 

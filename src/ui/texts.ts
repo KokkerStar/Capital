@@ -385,6 +385,7 @@ export const budgetTexts = {
   dashNoCategories: 'Dodaj kategorie w zakładce Kategorie, aby zobaczyć pulpit.',
   settingsLegend: 'Ustawienia budżetu',
   startYearLabel: 'Rok startowy',
+  startYearHint: 'Budżet zaczyna się od tego roku. Wcześniejsze dane zostają zapisane, ale ukryte.',
   shiftLegend: 'Późne wpływy',
   shiftEnabledLabel: 'Przesuwaj późne wpływy na następny miesiąc',
   shiftFromDayLabel: 'Od dnia miesiąca',
@@ -490,6 +491,10 @@ export function tableRegionLabel(title: string): string {
 export function monthLabel(month: string): string {
   const [year, m] = month.split('-');
   return `${budgetTexts.monthLong[Number(m) - 1] ?? ''} ${year ?? ''}`;
+}
+
+export function beforeStartYearText(year: string): string {
+  return `Data sprzed roku startowego (${year}). Rok zmienisz w Ustawieniach.`;
 }
 
 export function shiftedNote(formattedDate: string): string {
