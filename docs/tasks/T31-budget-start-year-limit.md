@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zlecone wprost przez Człowieka 2026-12-24, specyfikacja i wdrożenie w jednym PR (decyzja D33).
+`done` · zlecone wprost przez Człowieka 2026-12-24, specyfikacja i wdrożenie w jednym PR (decyzja D33).
 
 ## Cel
 
