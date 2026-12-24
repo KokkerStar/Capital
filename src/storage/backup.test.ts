@@ -1,10 +1,17 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BACKUP_SCHEMA_VERSION, type Valuation } from '../domain';
+import { BACKUP_SCHEMA_VERSION, type Transaction, type Valuation } from '../domain';
 import { makeSyntheticBackupData } from '../domain/backup/test-fixtures';
 import { exportAll, replaceAll } from './backup';
 import { SCHEMA_VERSION, type CapitalDatabase } from './db';
-import { putAssetClass, putHolding, putValuation } from './repositories';
+import {
+  putAssetClass,
+  putBudgetCategory,
+  putHolding,
+  putPlanEntry,
+  putTransaction,
+  putValuation,
+} from './repositories';
 import { ensureSeeded } from './seed';
 import { closeAndDeleteDb, openTestDb } from './test-utils';
 
@@ -74,6 +81,54 @@ describe('storage backup (exportAll / replaceAll)', () => {
     expect(exported.assetClasses.some((c) => c.id === 'archived-class' && c.archived)).toBe(true);
     expect(exported.holdings.some((h) => h.id === 'archived-holding' && h.archived)).toBe(true);
     expect(exported.valuations.some((v) => v.id === 'val-archived')).toBe(true);
+    expect(exported.budgetCategories).toEqual([]);
+    expect(exported.budgetPlanEntries).toEqual([]);
+    expect(exported.transactions).toEqual([]);
+  });
+
+  it('exportAll returns budget records, including archived categories', async () => {
+    const db = await setupDb();
+    const data = makeSyntheticBackupData();
+    await replaceAll(db, makeSyntheticBackupData());
+    await putBudgetCategory(db, {
+      id: 'bcat-9',
+      kind: 'savings',
+      name: 'Fundusz A',
+      order: 3,
+      archived: true,
+      createdAt: '2026-04-01T00:00:00.000Z',
+      updatedAt: '2026-04-01T00:00:00.000Z',
+    });
+    await putPlanEntry(db, {
+      id: 'plan-9',
+      categoryId: 'bcat-9',
+      month: '2026-04',
+      amountMinor: 700,
+      currency: 'PLN',
+      createdAt: '2026-04-01T00:00:00.000Z',
+      updatedAt: '2026-04-01T00:00:00.000Z',
+    });
+    await putTransaction(db, {
+      id: 'tx-9',
+      date: '2026-04-02',
+      kind: 'savings',
+      categoryId: 'bcat-9',
+      amountMinor: 700,
+      currency: 'PLN',
+      createdAt: '2026-04-02T00:00:00.000Z',
+      updatedAt: '2026-04-02T00:00:00.000Z',
+    });
+
+    const exported = await exportAll(db);
+
+    expect(exported.budgetCategories).toHaveLength(data.budgetCategories.length + 1);
+    expect(exported.budgetCategories.filter((c) => c.archived).map((c) => c.id)).toEqual([
+      'bcat-2',
+      'bcat-9',
+    ]);
+    expect(exported.budgetPlanEntries).toHaveLength(data.budgetPlanEntries.length + 1);
+    expect(exported.transactions).toHaveLength(data.transactions.length + 1);
+    expect(exported.settings.budget).toEqual(data.settings.budget);
   });
 
   it('replaceAll replaces all existing data and removes old records', async () => {
@@ -94,6 +149,9 @@ describe('storage backup (exportAll / replaceAll)', () => {
     expect(exported.assetClasses).toEqual(incoming.assetClasses);
     expect(exported.holdings).toEqual(incoming.holdings);
     expect(exported.valuations).toEqual(incoming.valuations);
+    expect(exported.budgetCategories).toEqual(incoming.budgetCategories);
+    expect(exported.budgetPlanEntries).toEqual(incoming.budgetPlanEntries);
+    expect(exported.transactions).toEqual(incoming.transactions);
   });
 
   it('replaceAll aborts atomically when a record at the end of valuations is missing id', async () => {
@@ -122,5 +180,25 @@ describe('storage backup (exportAll / replaceAll)', () => {
 
     const after = await exportAll(db);
     expect(after).toEqual(before);
+  });
+
+  it('replaceAll keeps all 7 stores unchanged when the last transaction is invalid', async () => {
+    const db = await setupDb();
+    const original = makeSyntheticBackupData();
+    await replaceAll(db, original);
+    const before = await exportAll(db);
+
+    const broken = makeSyntheticBackupData();
+    broken.assetClasses = [];
+    broken.holdings = [];
+    broken.valuations = [];
+    broken.budgetCategories = broken.budgetCategories.slice(0, 1);
+    broken.transactions.push({ date: '2026-05-01' } as unknown as Transaction);
+
+    await expect(replaceAll(db, broken)).rejects.toThrow();
+
+    const after = await exportAll(db);
+    expect(after).toEqual(before);
+    expect(after.budgetCategories).toHaveLength(original.budgetCategories.length);
   });
 });

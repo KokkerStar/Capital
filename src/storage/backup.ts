@@ -1,15 +1,34 @@
 import type { BackupData } from '../domain';
 import type { CapitalDatabase } from './db';
 
-const ALL_STORES = ['settings', 'assetClasses', 'holdings', 'valuations'] as const;
+const ALL_STORES = [
+  'settings',
+  'assetClasses',
+  'holdings',
+  'valuations',
+  'budgetCategories',
+  'budgetPlanEntries',
+  'transactions',
+] as const;
 
 export async function exportAll(db: CapitalDatabase): Promise<BackupData> {
   const tx = db.transaction(ALL_STORES, 'readonly');
-  const [settings, assetClasses, holdings, valuations] = await Promise.all([
+  const [
+    settings,
+    assetClasses,
+    holdings,
+    valuations,
+    budgetCategories,
+    budgetPlanEntries,
+    transactions,
+  ] = await Promise.all([
     tx.objectStore('settings').get('app'),
     tx.objectStore('assetClasses').getAll(),
     tx.objectStore('holdings').getAll(),
     tx.objectStore('valuations').getAll(),
+    tx.objectStore('budgetCategories').getAll(),
+    tx.objectStore('budgetPlanEntries').getAll(),
+    tx.objectStore('transactions').getAll(),
   ]);
   await tx.done;
 
@@ -22,15 +41,22 @@ export async function exportAll(db: CapitalDatabase): Promise<BackupData> {
     assetClasses,
     holdings,
     valuations,
+    budgetCategories,
+    budgetPlanEntries,
+    transactions,
   };
 }
 
+/** Pełna zamiana danych we wszystkich 7 store'ach w jednej transakcji (D12): całość albo nic. */
 export async function replaceAll(db: CapitalDatabase, data: BackupData): Promise<void> {
   const tx = db.transaction(ALL_STORES, 'readwrite');
   const settingsStore = tx.objectStore('settings');
   const assetClassesStore = tx.objectStore('assetClasses');
   const holdingsStore = tx.objectStore('holdings');
   const valuationsStore = tx.objectStore('valuations');
+  const categoriesStore = tx.objectStore('budgetCategories');
+  const planEntriesStore = tx.objectStore('budgetPlanEntries');
+  const transactionsStore = tx.objectStore('transactions');
 
   try {
     await Promise.all([
@@ -38,6 +64,9 @@ export async function replaceAll(db: CapitalDatabase, data: BackupData): Promise
       assetClassesStore.clear(),
       holdingsStore.clear(),
       valuationsStore.clear(),
+      categoriesStore.clear(),
+      planEntriesStore.clear(),
+      transactionsStore.clear(),
     ]);
 
     await settingsStore.put(data.settings);
@@ -49,6 +78,15 @@ export async function replaceAll(db: CapitalDatabase, data: BackupData): Promise
     }
     for (const item of data.valuations) {
       await valuationsStore.put(item);
+    }
+    for (const item of data.budgetCategories) {
+      await categoriesStore.put(item);
+    }
+    for (const item of data.budgetPlanEntries) {
+      await planEntriesStore.put(item);
+    }
+    for (const item of data.transactions) {
+      await transactionsStore.put(item);
     }
     await tx.done;
   } catch (error) {
