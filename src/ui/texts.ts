@@ -348,6 +348,27 @@ export const budgetTexts = {
   linkHoldingsGroup: 'Pozycje',
   linkError: 'Wybierz aktywną klasę lub pozycję.',
   contributions: 'Wpłaty z budżetu:',
+  tabDashboard: 'Pulpit',
+  dashOther: 'Pozostałe',
+  dashPeriodLabel: 'Okres',
+  dashWholeYear: 'Cały rok',
+  dashYearLabel: 'Rok pulpitu',
+  dashKpiLabel: 'Podsumowanie okresu',
+  dashOfPlan: 'z planu',
+  dashBalance: 'Saldo okresu',
+  dashSavingsRate: 'Stopa oszczędności',
+  dashDays: 'Dni',
+  dashNoValue: '—',
+  dashColCategory: 'Kategoria',
+  dashColTracked: 'Wykonanie',
+  dashColBudget: 'Plan',
+  dashColCompl: '% planu',
+  dashColRemaining: 'Pozostało',
+  dashColExcess: 'Przekroczenie',
+  dashTotal: 'Razem',
+  dashEmptySection: 'Brak danych w tym okresie.',
+  dashNoCategories: 'Dodaj kategorie w zakładce Kategorie, aby zobaczyć pulpit.',
+  dashChartsTitle: 'Największe kategorie',
   settingsLegend: 'Ustawienia budżetu',
   startYearLabel: 'Rok startowy',
   shiftEnabledLabel: 'Przesuwaj późne wpływy na następny miesiąc',
@@ -419,4 +440,8 @@ export function transactionActionLabel(
 
 export function contributionsText(formattedAmount: string): string {
   return `${budgetTexts.contributions} ${formattedAmount}`;
+}
+
+export function daysText(elapsed: number, total: number): string {
+  return `${elapsed} z ${total}`;
 }
