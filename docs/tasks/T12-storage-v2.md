@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-23 (razem z D16) · plan: [`T12-storage-v2.plan.md`](T12-storage-v2.plan.md)
+`done` · zmergowane na `main` 2026-12-24 (PR #27, wdrożył Claude w roli Budowniczego) · plan: [`T12-storage-v2.plan.md`](T12-storage-v2.plan.md)
 
 ## Cel
 
