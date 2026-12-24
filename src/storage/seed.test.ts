@@ -39,8 +39,11 @@ describe('storage/seed', () => {
       id: 'app',
       baseCurrency: 'PLN',
       locale: 'pl-PL',
-      schemaVersion: 1,
+      schemaVersion: 2,
     });
+    expect(await db.count('budgetCategories')).toBe(0);
+    expect(await db.count('budgetPlanEntries')).toBe(0);
+    expect(await db.count('transactions')).toBe(0);
 
     const classes = await listAssetClasses(db);
     expect(classes).toHaveLength(4);

@@ -20,7 +20,32 @@ const migrateToV1: Migration = (db) => {
   valuations.createIndex('by-holding-date', ['holdingId', 'date']);
 };
 
-export const MIGRATIONS: readonly Migration[] = [migrateToV1];
+/**
+ * v1 → v2 (T12, D16): nowe store'y budżetu. Dane v1 zostają nietknięte; rekord ustawień
+ * (jeśli istnieje) dostaje `schemaVersion: 2` w tej samej transakcji `versionchange`.
+ */
+const migrateToV2: Migration = (db, tx) => {
+  const categories = db.createObjectStore('budgetCategories', { keyPath: 'id' });
+  categories.createIndex('by-kind', 'kind');
+
+  const planEntries = db.createObjectStore('budgetPlanEntries', { keyPath: 'id' });
+  planEntries.createIndex('by-category-month', ['categoryId', 'month'], { unique: true });
+  planEntries.createIndex('by-month', 'month');
+
+  const transactions = db.createObjectStore('transactions', { keyPath: 'id' });
+  transactions.createIndex('by-date', 'date');
+  transactions.createIndex('by-category', 'categoryId');
+
+  const settingsStore = tx.objectStore('settings');
+  void settingsStore.get('app').then((settings) => {
+    if (settings !== undefined) {
+      return settingsStore.put({ ...settings, schemaVersion: 2 });
+    }
+    return undefined;
+  });
+};
+
+export const MIGRATIONS: readonly Migration[] = [migrateToV1, migrateToV2];
 
 export function runMigrations(
   db: IDBPDatabase<CapitalDB>,
