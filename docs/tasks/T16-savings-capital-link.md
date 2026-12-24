@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · czeka na akceptację Człowieka (razem z decyzją D20 w [`PLAN.md`](../../PLAN.md) §8) · plan zostanie dopisany po akceptacji
+`approved` · zaakceptowane przez Człowieka 2026-12-24 (razem z D20) · plan: [`T16-savings-capital-link.plan.md`](T16-savings-capital-link.plan.md)
 
 ## Cel
 
@@ -10,7 +10,7 @@ Użytkownik wiąże kategorię oszczędności z klasą albo pozycją kapitału. 
 
 ## Kontekst
 
-- [`PLAN.md`](../../PLAN.md): §4 model danych (`budgetCategories.linkedAssetClassId?`, `linkedHoldingId?`), §5 reguła 11; §8 D14, D16, D17, D19, **D20 (proponowana w tym PR)**.
+- [`PLAN.md`](../../PLAN.md): §4 model danych (`budgetCategories.linkedAssetClassId?`, `linkedHoldingId?`), §5 reguła 11; §8 D14, D16, D17, D19, **D20**.
 - Na `main`:
   - pola `linkedAssetClassId?` i `linkedHoldingId?` są już w `BudgetCategory`, w storage v2 i w kopii zapasowej v2, więc schemat i format kopii się nie zmieniają;
   - `src/app/` (`CapitalService` z T13–T15, `useBudgetCategories`, `useTransactions`, `useAssetClasses`, `useHoldings`, `useToday`);
