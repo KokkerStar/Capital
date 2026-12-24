@@ -58,7 +58,8 @@ describe('App', () => {
     render(<App dbName={dbName} />);
     await screen.findByRole('heading', { level: 2, name: texts.dashboardTitle });
 
-    const upgradeRequest = globalThis.indexedDB.open(dbName, 3);
+    // SCHEMA_VERSION + 1 (ui/ nie importuje storage/).
+    const upgradeRequest = globalThis.indexedDB.open(dbName, 4);
     const upgradedDb = await new Promise<IDBDatabase>((resolve, reject) => {
       upgradeRequest.onblocked = () => reject(new Error('Upgrade should not stay blocked'));
       upgradeRequest.onerror = () => reject(upgradeRequest.error);
