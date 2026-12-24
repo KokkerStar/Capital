@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · czeka na akceptację Człowieka (razem z decyzją D18 w [`PLAN.md`](../../PLAN.md) §8) · plan zostanie dopisany po akceptacji
+`approved` · zaakceptowane przez Człowieka 2026-12-24 (razem z D18) · plan: [`T14-budget-plan-grid.plan.md`](T14-budget-plan-grid.plan.md)
 
 ## Cel
 
@@ -14,7 +14,7 @@ Użytkownik planuje budżet na wybrany rok w zakładce „Plan”. Siatka ma trz
 
 ## Kontekst
 
-- [`PLAN.md`](../../PLAN.md): §5 „Budget Planning”, reguły 1–3; §8 D13, D15, D16, D17, **D18 (proponowana w tym PR)**.
+- [`PLAN.md`](../../PLAN.md): §5 „Budget Planning”, reguły 1–3; §8 D13, D15, D16, D17, **D18**.
 - Na `main`:
   - `src/domain/budget/plan.ts` (`planRowTotals`, `planSectionTotals`, `toBeAllocated`, `MonthArray`);
   - `period.ts` (`periodMonths`);
