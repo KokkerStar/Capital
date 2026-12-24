@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-24 (razem z D17) · plan: [`T13-budget-categories-settings-ui.plan.md`](T13-budget-categories-settings-ui.plan.md)
+`done` · zmergowane na `main` 2026-12-24 (PR #29, wdrożył Claude w roli Budowniczego) · plan: [`T13-budget-categories-settings-ui.plan.md`](T13-budget-categories-settings-ui.plan.md)
 
 ## Cel
 
