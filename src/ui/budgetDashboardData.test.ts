@@ -192,4 +192,24 @@ describe('buildBudgetDashboard', () => {
     expect(month.months).toEqual(year.months);
     expect(month.months[11]!.tracked.expense).toBe(140_000);
   });
+
+  it('splits the plan until the period has its first transaction', () => {
+    const amounts = (view: ReturnType<typeof build>) =>
+      view.sections.map((s) => s.slices.map((slice) => [slice.label, slice.amountMinor]));
+
+    const planned = build({ transactions: [tx('2026-11-02', 'expense', 'Wydatek B', 900)] });
+    expect(planned.slicesBy).toBe('budget');
+    expect(amounts(planned)).toEqual([
+      [['Wpływ A', 500_000]],
+      [
+        ['Wydatek B', 100_000],
+        ['Wydatek C', 50_000],
+      ],
+      [['Oszczędność C', 100_000]],
+    ]);
+
+    const tracked = build({ transactions: [tx('2026-12-02', 'expense', 'Wydatek C', 900)] });
+    expect(tracked.slicesBy).toBe('tracked');
+    expect(amounts(tracked)).toEqual([[], [['Wydatek C', 900]], []]);
+  });
 });

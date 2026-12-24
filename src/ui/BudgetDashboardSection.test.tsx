@@ -292,6 +292,33 @@ describe('BudgetDashboardSection (via App)', () => {
     );
   });
 
+  it('labels the category charts as the plan until the first transaction', async () => {
+    const user = await renderBudget();
+    await user.click(tab(budgetTexts.tabCategories));
+    await addCategory(user, 'expense', 'Wydatek B');
+    await user.click(tab(budgetTexts.tabPlan));
+    await user.click(await screen.findByRole('button', { name: budgetTexts.planModeEdit }));
+    await setPlan(user, 'Wydatek B', '1000');
+    await user.click(tab(budgetTexts.tabDashboard));
+
+    const card = await screen.findByRole('region', { name: budgetTexts.dashCategoriesTitle });
+    expect(within(card).getByText(budgetTexts.dashCategoriesPlanNote)).toBeInTheDocument();
+    expect(within(card).getByRole('heading', { name: 'Wydatki · Plan' })).toBeInTheDocument();
+    expect(norm(within(card).getByRole('list', { name: 'Wydatki' }).textContent)).toBe(
+      'Wydatek B1000,00 zł',
+    );
+
+    await user.click(tab(budgetTexts.tabTransactions));
+    await addTx(user, 'expense', 'Wydatek B', '200');
+    await user.click(tab(budgetTexts.tabDashboard));
+    const after = await screen.findByRole('region', { name: budgetTexts.dashCategoriesTitle });
+    expect(within(after).queryByText(budgetTexts.dashCategoriesPlanNote)).toBeNull();
+    expect(within(after).getByRole('heading', { name: 'Wydatki' })).toBeInTheDocument();
+    expect(norm(within(after).getByRole('list', { name: 'Wydatki' }).textContent)).toBe(
+      'Wydatek B200,00 zł',
+    );
+  });
+
   it('switches to the whole year and to an empty year', async () => {
     const user = await renderBudget();
     await seed(user);

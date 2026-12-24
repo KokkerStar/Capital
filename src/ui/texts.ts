@@ -388,6 +388,7 @@ export const budgetTexts = {
   dashColMonth: 'Miesiąc',
   dashPlan: 'Plan',
   dashCategoriesTitle: 'Kategorie',
+  dashCategoriesPlanNote: 'Podział planu. Po pierwszej transakcji pojawi się tu wykonanie.',
   dashCategoriesSwitch: 'Rodzaj na wykresie',
   dashTotal: 'Razem',
   dashEmptySection: 'Brak danych w tym okresie.',
