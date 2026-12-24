@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · czeka na akceptację Człowieka (razem z decyzją D19 w [`PLAN.md`](../../PLAN.md) §8) · plan zostanie dopisany po akceptacji
+`approved` · zaakceptowane przez Człowieka 2026-12-24 (razem z D19) · plan: [`T15-budget-transactions.plan.md`](T15-budget-transactions.plan.md)
 
 ## Cel
 
@@ -10,7 +10,7 @@ Użytkownik zapisuje w zakładce „Transakcje” wpływy, wydatki i oszczędno�
 
 ## Kontekst
 
-- [`PLAN.md`](../../PLAN.md): §5 „Budget Tracking”, reguły 4, 5 i 7; §8 D14, D15, D16, D17, **D19 (proponowana w tym PR)**.
+- [`PLAN.md`](../../PLAN.md): §5 „Budget Tracking”, reguły 4, 5 i 7; §8 D14, D15, D16, D17, **D19**.
 - Na `main`:
   - `src/domain/budget/` (`validateTransaction`, `buildLedger`, `effectiveDate`, `balanceAt`, `periodTotals`, `periodRange`);
   - `shared/money.ts` (`parseAmountInput`, `formatMoney`), `shared/dates.ts`;
