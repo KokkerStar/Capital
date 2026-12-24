@@ -3045,6 +3045,15 @@ h3 {
   outline: none;
 }
 
+.plan-proposal-months {
+  margin: 0.75rem 0;
+  font-size: 0.875rem;
+}
+
+.plan-proposal-months p {
+  margin: 0.25rem 0;
+}
+
 .plan-proposal-rates {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

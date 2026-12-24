@@ -6,12 +6,15 @@ import {
   type BudgetCategory,
   type BudgetKind,
   type BudgetPlanEntry,
+  type ActualPlanSource,
 } from '../domain';
 import { buildPlanGrid } from './budgetPlanData';
-import { buildProposalView, parseRate } from './budgetPlanProposalData';
+import { buildProposalView, categoryTotals, parseRate } from './budgetPlanProposalData';
 import { downloadJsonFile } from './download';
+import { Segmented } from './Segmented';
 import {
   budgetTexts,
+  planProposalActualLines,
   planProposalArchivedText,
   planProposalDeficitText,
   planProposalRateLabel,
@@ -26,6 +29,13 @@ import {
 } from './texts';
 
 const KINDS: readonly BudgetKind[] = ['income', 'expense', 'savings'];
+
+type ProposalSource = 'plan' | 'actual';
+
+const SOURCE_OPTIONS = [
+  { value: 'plan', label: planProposalTexts.sourcePlan },
+  { value: 'actual', label: planProposalTexts.sourceActual },
+] as const;
 
 function money(amountMinor: number): string {
   return formatMoney(amountMinor, BASE_CURRENCY);
@@ -71,17 +81,21 @@ function RateInput({
   );
 }
 
-/** Propozycja planu na rok po `sourceYear` z podglądem przed zapisem (T33, D35). */
+/** Propozycja planu na rok po `sourceYear` z podglądem przed zapisem (T33, T38, D35, D40). */
 export function BudgetPlanProposal({
   sourceYear,
   categories,
-  sourceEntries,
+  planEntries,
+  actual,
   onCancel,
   onSaved,
 }: {
   sourceYear: number;
   categories: readonly BudgetCategory[];
-  sourceEntries: readonly BudgetPlanEntry[];
+  /** Plan roku źródłowego; `null`, gdy nie ma w nim kwot do przeliczenia. */
+  planEntries: readonly BudgetPlanEntry[] | null;
+  /** Wykonanie roku źródłowego; `null`, gdy nie ma zakończonego miesiąca z transakcjami. */
+  actual: ActualPlanSource | null;
   onCancel: () => void;
   onSaved: (entries: number) => void;
 }): JSX.Element {
@@ -90,6 +104,9 @@ export function BudgetPlanProposal({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const year = sourceYear + 1;
   const targetEntries = usePlanEntries(year);
+  const [source, setSource] = useState<ProposalSource>(planEntries ? 'plan' : 'actual');
+  const activeActual = source === 'actual' ? actual : null;
+  const sourceEntries = activeActual?.amounts ?? planEntries ?? [];
   const [kindRates, setKindRates] = useState<Record<BudgetKind, string>>({
     income: '0',
     expense: '0',
@@ -115,11 +132,7 @@ export function BudgetPlanProposal({
       })
     : null;
   const proposal = view?.ok ? view.value.proposal : null;
-  const sourceTotals = new Map(
-    buildPlanGrid(categories, sourceEntries, sourceYear).sections.flatMap((section) =>
-      section.rows.map((row) => [row.category.id, row.total] as const),
-    ),
-  );
+  const sourceTotals = categoryTotals(sourceEntries);
   // Bez poprawnych procentów wiersze zostają, a kwoty zastępuje kreska.
   const grid = view?.ok ? view.value.grid : buildPlanGrid(categories, targetEntries ?? [], year);
   const amount = (value: number): string => (view?.ok ? money(value) : '—');
@@ -152,6 +165,22 @@ export function BudgetPlanProposal({
       <h3 id={`${id}-title`} ref={headingRef} tabIndex={-1}>
         {planProposalTitle(year)}
       </h3>
+      {planEntries && actual ? (
+        <Segmented
+          label={planProposalTexts.sourceLabel}
+          options={SOURCE_OPTIONS}
+          value={source}
+          onChange={setSource}
+        />
+      ) : null}
+      {activeActual ? (
+        <div className="plan-proposal-months" role="status">
+          {planProposalActualLines(activeActual).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      ) : null}
+      {!actual ? <p className="empty-hint">{planProposalTexts.actualUnavailable}</p> : null}
       <p className="empty-hint">{planProposalTexts.intro}</p>
 
       <fieldset className="form-fieldset">
@@ -184,8 +213,8 @@ export function BudgetPlanProposal({
                 <th scope="col">{planTitle(year)}</th>
               </tr>
               {section.rows.map((row) => {
-                const source = sourceTotals.get(row.category.id) ?? 0;
-                const editable = source > 0 && !row.readOnly;
+                const sourceTotal = sourceTotals.get(row.category.id) ?? 0;
+                const editable = sourceTotal > 0 && !row.readOnly;
                 return (
                   <tr key={row.category.id}>
                     <th scope="row" className="plan-sticky">
@@ -194,7 +223,7 @@ export function BudgetPlanProposal({
                       <span className="plan-import-status">
                         {planProposalSourceText(
                           sourceYear,
-                          source > 0 ? money(source) : planProposalTexts.noSource,
+                          sourceTotal > 0 ? money(sourceTotal) : planProposalTexts.noSource,
                         )}
                       </span>
                     </th>

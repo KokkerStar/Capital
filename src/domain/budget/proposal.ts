@@ -42,7 +42,8 @@ export function applyRateBp(amountMinor: number, rateBp: number): Result<number,
 export function buildPlanProposal(input: {
   sourceYear: number;
   categories: readonly BudgetCategory[];
-  sourceEntries: readonly BudgetPlanEntry[];
+  /** Kwoty z planu (D35) albo z wykonania (D40). */
+  sourceEntries: readonly PlanProposalAmount[];
   targetEntries: readonly BudgetPlanEntry[];
   rates: PlanProposalRates;
   replaceExisting: boolean;
