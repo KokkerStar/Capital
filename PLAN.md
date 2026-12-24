@@ -183,6 +183,7 @@ Każde zadanie: osobna specyfikacja `docs/tasks/TNN-slug.md`, osobny PR, zielone
 | T32 | Rozwijane listy w wyglądzie aplikacji, kopia zapasowa pod kołem zębatym w nagłówku | listy spójne w obu motywach; nawigacja ma trzy pozycje |
 | T33 | Propozycja planu na kolejny rok z planu bieżącego i zmiany w procentach | podgląd zgodny z planem po zapisie; kwoty już wpisane w nowym roku zostają |
 | T34 | Pulpit budżetu: słupki wykonania i planu w miesiącach oraz pierścienie kategorii (wykresy z arkusza) | sumy wykresów = tabele; na telefonie jeden pierścień naraz, 0 px przewijania strony |
+| T35 | Te same wykresy budżetu na głównym Pulpicie, pod kapitałem | liczby zgodne z „Budżet → Pulpit → Cały rok” |
 
 ## 8. Decyzje
 
@@ -229,3 +230,4 @@ Format: `D<n> · data · decyzja · uzasadnienie · status`. Status `zatwierdzon
 | D34 | Listy i nagłówek (T32): zostaje natywny `<select>`, a wygląd rozwinięcia nadaje CSS (`appearance: base-select`), bez biblioteki i własnej obsługi klawiatury. Przeglądarka bez wsparcia pokazuje listę systemową. „Kopia zapasowa” znika z głównej nawigacji i otwiera się kołem zębatym w nagłówku; suwaki nadal oznaczają ustawienia budżetu | zlecona wprost przez Człowieka (2026-12-24), szczegóły do potwierdzenia w PR |
 | D35 | Propozycja planu (T33): podstawą jest **plan** poprzedniego roku, a przelicznikiem procent na grupę (Wpływy, Wydatki, Oszczędności) z możliwą korektą dla kategorii. Każdy miesiąc przeliczany osobno, do grosza. Kwoty już wpisane w nowym roku zostają, chyba że użytkownik zaznaczy zastąpienie (wtedy kopia JSON przed zapisem). Procenty nie są zapamiętywane; bez zmian schematu i kopii | zatwierdzona (2026-12-24) |
 | D36 | Wykresy budżetu na pulpicie (T34), zmienia D32: pod kartą kapitału wracają cztery wykresy z arkusza. Słupki pokazują zawsze cały wybrany rok, z wykonaniem na tle planu; pierścienie (5 kategorii i „Pozostałe”) wybrany okres. Na telefonie jeden pierścień naraz, z przełącznikiem. Kolory rodzajów z arkusza: zielony, różowy, niebieski. „Transakcje” nadal bez wykresów. Bez zmian schematu i kopii | zlecona wprost przez Człowieka (2026-12-24), szczegóły do potwierdzenia w PR |
+| D37 | Główny Pulpit (T35) pokazuje pod kapitałem te same wykresy budżetu co „Budżet → Pulpit” (D36), zawsze dla całego bieżącego roku i bez wyboru okresu; w „Budżecie” wykresy zostają. Bez danych budżetu nic się nie pokazuje. Bez zmian schematu i kopii | zlecona wprost przez Człowieka (2026-12-24), okres do potwierdzenia w PR |

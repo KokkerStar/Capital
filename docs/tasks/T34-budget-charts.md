@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zlecone wprost przez Człowieka 2026-12-24 (cztery wykresy ze zrzutu arkusza). Wdrożenie w tym samym PR; szczegóły (D36) do potwierdzenia w PR.
+`done` · PR #61 zmergowany 2026-12-24 (`cddb050`).
 
 ## Cel
 

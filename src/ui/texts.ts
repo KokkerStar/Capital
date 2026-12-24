@@ -383,6 +383,8 @@ export const budgetTexts = {
   dashOther: 'Pozostałe',
   dashMonthsTitle: 'Wykonanie i plan w',
   dashMonthsLegend: 'Jasny słupek to plan, pełny to wykonanie.',
+  dashMainMonthsTitle: 'Budżet: wykonanie i plan w',
+  dashMainCategoriesTitle: 'Budżet: kategorie w',
   dashColMonth: 'Miesiąc',
   dashPlan: 'Plan',
   dashCategoriesTitle: 'Kategorie',

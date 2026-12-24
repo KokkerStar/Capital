@@ -266,6 +266,32 @@ describe('BudgetDashboardSection (via App)', () => {
     expect(document.querySelector('svg.recharts-surface')).toBeNull();
   });
 
+  it('shows the whole-year charts on the main dashboard', async () => {
+    const user = await renderBudget();
+    const goHome = async (): Promise<void> => {
+      const nav = screen.getByRole('navigation', { name: texts.navLabel });
+      await user.click(within(nav).getByRole('button', { name: texts.navDashboard }));
+      await screen.findByTestId('net-capital');
+    };
+    await goHome();
+    expect(screen.queryByTestId('budget-months')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: texts.navBudget }));
+    await seed(user);
+    await goHome();
+
+    const months = await screen.findByRole('table', {
+      name: `${budgetTexts.dashMainMonthsTitle} ${YEAR}`,
+    });
+    expect(rowText(months, `${budgetTexts.monthLong[MONTH_INDEX]} ${YEAR}`)[3]).toBe('1400,00 zł');
+    const card = screen.getByRole('region', {
+      name: `${budgetTexts.dashMainCategoriesTitle} ${YEAR}`,
+    });
+    expect(norm(within(card).getByRole('list', { name: 'Wydatki' }).textContent)).toBe(
+      'Wydatek B1200,00 złWydatek C200,00 zł',
+    );
+  });
+
   it('switches to the whole year and to an empty year', async () => {
     const user = await renderBudget();
     await seed(user);

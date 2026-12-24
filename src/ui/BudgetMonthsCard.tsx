@@ -10,12 +10,13 @@ const KINDS: readonly BudgetKind[] = ['income', 'expense', 'savings'];
 export function BudgetMonthsCard({
   year,
   months,
+  title = `${budgetTexts.dashMonthsTitle} ${year}`,
 }: {
   year: number;
   months: readonly MonthlyAmounts[];
+  title?: string;
 }): JSX.Element | null {
   const titleId = useId();
-  const title = `${budgetTexts.dashMonthsTitle} ${year}`;
 
   if (months.every((row) => KINDS.every((k) => row.tracked[k] === 0 && row.budget[k] === 0))) {
     return null;
