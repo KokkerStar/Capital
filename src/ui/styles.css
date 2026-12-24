@@ -1289,7 +1289,7 @@ input[type='checkbox']:focus-visible {
   flex: 0 1 12rem;
 }
 
-.dashboard-kpi-note {
+.dashboard-kpi .dashboard-kpi-note {
   font-size: 0.8125rem;
   font-weight: 400;
   color: var(--text-muted);

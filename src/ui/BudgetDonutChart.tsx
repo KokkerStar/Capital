@@ -17,7 +17,7 @@ export function BudgetDonutChart({ slices }: { slices: readonly DashboardSlice[]
           innerRadius={44}
           outerRadius={72}
           paddingAngle={slices.length > 1 ? 1 : 0}
-          stroke="var(--surface)"
+          stroke={slices.length > 1 ? 'var(--surface)' : 'none'}
           strokeWidth={2}
           isAnimationActive={false}
         >
