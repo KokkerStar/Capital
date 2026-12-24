@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · pomysł Człowieka z 2026-12-24. Czeka na wybór przelicznika (D35) i akceptację; wdrożenie po `approved`.
+`approved` · Człowiek wybrał wariant A (procent na grupę + korekta kategorii) 2026-12-24. Wdrożenie w tym samym PR #60.
 
 ## Cel
 
@@ -18,15 +18,15 @@ Użytkownik tworzy plan na kolejny rok z planu bieżącego: podaje zmianę w pro
 
 | Wariant | Działanie | Ocena |
 | ------- | --------- | ----- |
-| **A. Procent na grupę + korekta kategorii** | osobno Wpływy, Wydatki, Oszczędności; kategoria może mieć własny procent | rekomendowany: trzy pola wystarczą na start, a np. czynsz można ustawić osobno |
+| **A. Procent na grupę + korekta kategorii** | osobno Wpływy, Wydatki, Oszczędności; kategoria może mieć własny procent | wybrany: trzy pola wystarczą na start, a np. czynsz można ustawić osobno |
 | B. Jeden procent na cały plan | jedno pole | najprostszy, ale podwyżka wpływów i inflacja wydatków rzadko są równe |
 | C. Procent z wykonania | aplikacja liczy `wykonanie / plan` dla każdej kategorii | wymaga pełnego roku transakcji; jednorazowy wydatek zawyża cały kolejny rok |
 
-Dalsza część opisuje wariant A. Wybór B albo C zmienia specyfikację przed `approved`.
+Dalsza część opisuje wybrany wariant A.
 
 ## Zachowanie
 
-1. W „Budżet → Plan”, gdy oglądany rok R ma kwoty w aktywnych kategoriach, jest przycisk „Zaproponuj plan na {R+1}”. Otwiera panel w miejscu tabeli; „Anuluj” wraca bez zmian.
+1. W „Budżet → Plan”, gdy oglądany rok R ma kwoty w aktywnych kategoriach, jest pod tabelą przycisk „Zaproponuj plan na {R+1}”. Otwiera panel w miejscu tabeli; „Anuluj” wraca bez zmian.
 2. Na górze trzy pola „Zmiana w %”: Wpływy, Wydatki, Oszczędności, startowo 0. Wartość ujemna zmniejsza plan.
 3. Niżej tabela w grupach:
 
@@ -73,7 +73,7 @@ export interface PlanProposalAmount {
 export interface PlanProposal {
   /** Kwoty do zapisania w roku docelowym. */
   amounts: PlanProposalAmount[];
-  /** Ile kwot roku docelowego propozycja zastępuje albo mogłaby zastąpić. */
+  /** Ile innych kwot jest już wpisanych tam, gdzie trafia propozycja (identyczne się nie liczą). */
   conflicts: number;
   skippedArchived: number;
 }

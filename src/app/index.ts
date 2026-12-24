@@ -30,6 +30,8 @@ export {
   type PlanImportCommit,
   type PlanImportError,
   type PlanImportSummary,
+  type PlanProposalCommit,
+  type PlanProposalError,
   type TransactionImportCommit,
   type TransactionImportError,
   type TransactionDraft,

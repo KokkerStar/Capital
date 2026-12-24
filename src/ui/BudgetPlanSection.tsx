@@ -17,6 +17,7 @@ import {
   type PlanTotals,
 } from '../domain';
 import { buildPlanGrid, type PlanGrid, type PlanGridSection } from './budgetPlanData';
+import { BudgetPlanProposal } from './BudgetPlanProposal';
 import { PlanCell } from './PlanCell';
 import { Segmented } from './Segmented';
 import {
@@ -24,6 +25,8 @@ import {
   monthLabel,
   planCellLabel,
   planMonthTitle,
+  planProposalOpenButton,
+  planProposalSavedText,
   planTitle,
   tableRegionLabel,
 } from './texts';
@@ -241,6 +244,9 @@ export function BudgetPlanSection(): JSX.Element {
   const [mode, setMode] = useState<'view' | 'edit'>('view');
   // Jeden stan dla obu zakresów: rok przesuwa się o 12 miesięcy.
   const [selectedMonth, setMonth] = useState<IsoMonth>(() => monthOf(today));
+  const [proposing, setProposing] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+  const returnFocusRef = useRef(false);
   const settings = useBudgetSettings();
   const month = settings
     ? clampToStartYear(selectedMonth, settings.budgetStartYear)
@@ -255,6 +261,10 @@ export function BudgetPlanSection(): JSX.Element {
     (range === 'year'
       ? year <= settings.budgetStartYear
       : month <= firstBudgetMonth(settings.budgetStartYear));
+  const goTo = (delta: number): void => {
+    setSaved(null);
+    setMonth(addMonths(month, delta));
+  };
   const toolbar = (
     <div className="plan-toolbar">
       <Segmented
@@ -275,7 +285,7 @@ export function BudgetPlanSection(): JSX.Element {
           className="btn btn-secondary"
           aria-label={range === 'year' ? budgetTexts.previousYear : budgetTexts.previousMonth}
           disabled={atStart}
-          onClick={() => setMonth(addMonths(month, -step))}
+          onClick={() => goTo(-step)}
         >
           ‹
         </button>
@@ -290,7 +300,7 @@ export function BudgetPlanSection(): JSX.Element {
           type="button"
           className="btn btn-secondary"
           aria-label={range === 'year' ? budgetTexts.nextYear : budgetTexts.nextMonth}
-          onClick={() => setMonth(addMonths(month, step))}
+          onClick={() => goTo(step)}
         >
           ›
         </button>
@@ -317,9 +327,37 @@ export function BudgetPlanSection(): JSX.Element {
     );
   }
 
+  if (proposing) {
+    return (
+      <BudgetPlanProposal
+        sourceYear={year}
+        categories={categories}
+        sourceEntries={entries}
+        onCancel={() => {
+          returnFocusRef.current = true;
+          setProposing(false);
+        }}
+        onSaved={(count) => {
+          setProposing(false);
+          setSaved(planProposalSavedText(year + 1, count));
+          setRange('year');
+          setMonth(firstBudgetMonth(year + 1));
+        }}
+      />
+    );
+  }
+
+  const active = new Set(categories.filter((item) => !item.archived).map((item) => item.id));
+  const canPropose = entries.some((entry) => active.has(entry.categoryId));
+
   return (
     <div className="budget-plan">
       {toolbar}
+      {saved ? (
+        <p className="import-success" role="status">
+          {saved}
+        </p>
+      ) : null}
       <PlanTable
         key={range === 'year' ? year : range}
         grid={buildPlanGrid(categories, entries, year)}
@@ -327,6 +365,24 @@ export function BudgetPlanSection(): JSX.Element {
         month={month}
         editing={mode === 'edit'}
       />
+      {canPropose ? (
+        <button
+          type="button"
+          className="btn btn-secondary"
+          ref={(button) => {
+            if (button && returnFocusRef.current) {
+              returnFocusRef.current = false;
+              button.focus();
+            }
+          }}
+          onClick={() => {
+            setSaved(null);
+            setProposing(true);
+          }}
+        >
+          {planProposalOpenButton(year + 1)}
+        </button>
+      ) : null}
     </div>
   );
 }

@@ -99,6 +99,14 @@ export {
   type PlanTotals,
 } from './budget/plan';
 export {
+  applyRateBp,
+  buildPlanProposal,
+  isRateBp,
+  type PlanProposal,
+  type PlanProposalAmount,
+  type PlanProposalRates,
+} from './budget/proposal';
+export {
   categoryPerformance,
   periodTotals,
   ratioBp,

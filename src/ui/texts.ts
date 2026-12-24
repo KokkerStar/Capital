@@ -658,6 +658,61 @@ export function importMoreIssuesText(count: number): string {
   return `…i jeszcze ${pluralPl(count, PROBLEM_FORMS)}`;
 }
 
+export const planProposalTexts = {
+  intro: 'Podaj, o ile procent zmienić plan. Minus zmniejsza kwoty, np. -5.',
+  ratesLegend: 'Zmiana w %',
+  rateHeader: 'Zmiana %',
+  categoryHint: 'Puste pole przy kategorii oznacza procent całej grupy.',
+  noSource: 'brak planu',
+  invalidRate: 'Wpisz procent od -100 do 1000, np. 3,5.',
+  outOfRange: 'Kwoty po zmianie są za duże. Zmniejsz procent.',
+  nothing: 'Nie ma nowych kwot do zapisania.',
+  saveError: 'Nie udało się zapisać planu. Nic się nie zmieniło, spróbuj ponownie.',
+};
+
+export function planProposalTitle(year: number): string {
+  return `Propozycja planu na ${year}`;
+}
+
+export function planProposalOpenButton(year: number): string {
+  return `Zaproponuj plan na ${year}`;
+}
+
+export function planProposalSaveButton(year: number): string {
+  return `Zapisz plan na ${year}`;
+}
+
+export function planProposalSourceText(year: number, amount: string): string {
+  return `${year}: ${amount}`;
+}
+
+export function planProposalRateLabel(name: string): string {
+  return `${name}, zmiana w %`;
+}
+
+export function planProposalReplaceLabel(year: number, count: number): string {
+  return `Zastąp kwoty już wpisane w ${year} (${count})`;
+}
+
+export function planProposalReplaceHint(replace: boolean): string {
+  return replace
+    ? 'Przed zapisem pobierze się kopia zapasowa.'
+    : 'Bez zaznaczenia te kwoty zostaną, a propozycja wypełni tylko puste miesiące.';
+}
+
+export function planProposalArchivedText(count: number): string {
+  return `Pominięte kategorie z archiwum: ${count}.`;
+}
+
+export function planProposalDeficitText(monthIndexes: readonly number[]): string {
+  const names = monthIndexes.map((index) => budgetTexts.monthLong[index]).join(', ');
+  return `Wydatki i oszczędności są większe niż wpływy: ${names}.`;
+}
+
+export function planProposalSavedText(year: number, entries: number): string {
+  return `Zapisano plan na ${year}: ${pluralPl(entries, AMOUNT_FORMS)}.`;
+}
+
 export function importSkipDuplicatesLabel(count: number): string {
   return `Pomiń duplikaty istniejących transakcji (${count})`;
 }

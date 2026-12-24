@@ -1249,6 +1249,64 @@ describe('capitalService', () => {
     });
   });
 
+  describe('plan proposal (T33)', () => {
+    it('writes the target year, replaces given cells and leaves the source year', async () => {
+      const created = await service.createBudgetCategory({ kind: 'expense', name: 'Wydatek A' });
+      if (!created.ok) throw new Error('setup');
+      const categoryId = created.value.id;
+      await service.setPlanAmount(categoryId, '2026-01', 100);
+      await service.setPlanAmount(categoryId, '2027-01', 7);
+      await service.setPlanAmount(categoryId, '2027-03', 9);
+
+      expect(
+        await service.commitPlanProposal({
+          year: 2027,
+          amounts: [
+            { categoryId, month: '2027-01', amountMinor: 105 },
+            { categoryId, month: '2027-02', amountMinor: 210 },
+          ],
+        }),
+      ).toEqual({ ok: true, value: { entries: 2 } });
+
+      const plan = async (year: number) =>
+        (await service.listPlanEntries({ year })).map((e) => [e.month, e.amountMinor]);
+      expect(await plan(2027)).toEqual([
+        ['2027-01', 105],
+        ['2027-02', 210],
+        ['2027-03', 9],
+      ]);
+      expect(await plan(2026)).toEqual([['2026-01', 100]]);
+    });
+
+    it('writes nothing when one amount is wrong or a category is missing', async () => {
+      const created = await service.createBudgetCategory({ kind: 'expense', name: 'Wydatek A' });
+      if (!created.ok) throw new Error('setup');
+      const good = { categoryId: created.value.id, month: '2027-01', amountMinor: 100 };
+
+      expect(await service.commitPlanProposal({ year: 2027, amounts: [] })).toEqual({
+        ok: false,
+        error: 'nothingToSave',
+      });
+      for (const wrong of [
+        { ...good, month: '2026-02' },
+        { ...good, amountMinor: 0 },
+        { ...good, amountMinor: -1 },
+      ]) {
+        expect(await service.commitPlanProposal({ year: 2027, amounts: [good, wrong] })).toEqual({
+          ok: false,
+          error: 'invalidDraft',
+        });
+      }
+      await expect(
+        service.commitPlanProposal({
+          year: 2027,
+          amounts: [good, { ...good, categoryId: 'missing' }],
+        }),
+      ).rejects.toThrow();
+      expect(await service.listPlanEntries({ year: 2027 })).toEqual([]);
+    });
+  });
+
   describe('deletions (T25)', () => {
     it('allows reusing the name of a deleted category and keeps moving the rest', async () => {
       const ids: string[] = [];

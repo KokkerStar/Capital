@@ -10,6 +10,12 @@ import {
   budgetTexts,
   planCellLabel,
   planMonthTitle,
+  planProposalOpenButton,
+  planProposalRateLabel,
+  planProposalReplaceLabel,
+  planProposalSaveButton,
+  planProposalTexts,
+  planProposalTitle,
   planTitle,
   tableRegionLabel,
   texts,
@@ -252,6 +258,65 @@ describe('BudgetPlanSection (via App)', () => {
     expect(
       rowCells(await screen.findByRole('rowgroup', { name: 'Wpływy' }), 'Wpływ A'),
     ).toHaveLength(1);
+  });
+
+  it('proposes the next year, keeps amounts entered there and opens the saved year', async () => {
+    const { user } = await renderBudget();
+    await addCategory(user, 'income', 'Wpływ A');
+    await addCategory(user, 'expense', 'Wydatek B');
+    await openPlan(user);
+    await screen.findByRole('table');
+    expect(screen.queryByRole('button', { name: planProposalOpenButton(YEAR + 1) })).toBeNull();
+
+    await openYearEditor(user);
+    await typeCell(user, 'Wpływ A', 0, '1000');
+    await typeCell(user, 'Wydatek B', 0, '200');
+    await typeCell(user, 'Wydatek B', 1, '200');
+    await user.click(screen.getByRole('button', { name: budgetTexts.nextYear }));
+    const kept = await screen.findByLabelText(planCellLabel('Wydatek B', 0, YEAR + 1));
+    await user.type(kept, '50{Tab}');
+    await expect
+      .poll(() => lastCellText(screen.getByRole('rowgroup', { name: 'Wydatki' }), 'Wydatek B'))
+      .toBe('50,00 zł');
+    await user.click(screen.getByRole('button', { name: budgetTexts.previousYear }));
+
+    await user.click(await screen.findByRole('button', { name: planProposalOpenButton(YEAR + 1) }));
+    const panel = await screen.findByRole('region', { name: planProposalTitle(YEAR + 1) });
+    const table = within(panel).getByRole('table');
+    const save = within(panel).getByRole('button', { name: planProposalSaveButton(YEAR + 1) });
+    const income = within(panel).getByLabelText('Wpływy', { selector: 'input' });
+    await user.clear(income);
+    await user.type(income, '3,5');
+    await user.type(within(panel).getByLabelText(planProposalRateLabel('Wydatek B')), '-10');
+    expect(lastCellText(table, 'Wpływ A')).toBe('1035,00 zł');
+    expect(lastCellText(table, 'Wydatek B')).toBe('230,00 zł');
+    expect(lastCellText(table, budgetTexts.planToBeAllocated)).toBe('805,00 zł');
+    expect(within(panel).getByLabelText(planProposalReplaceLabel(YEAR + 1, 1))).not.toBeChecked();
+
+    await user.type(income, 'x');
+    expect(within(panel).getByText(planProposalTexts.invalidRate)).toBeInTheDocument();
+    expect(save).toBeDisabled();
+    await user.type(income, '{Backspace}');
+
+    await user.click(save);
+    const saved = await screen.findByRole('table', { name: planTitle(YEAR + 1) });
+    expect(lastCellText(saved, 'Wpływ A')).toBe('1035,00 zł');
+    expect(lastCellText(saved, 'Wydatek B')).toBe('230,00 zł');
+    expect(lastCellText(saved, budgetTexts.planToBeAllocated)).toBe('805,00 zł');
+  });
+
+  it('returns from the proposal without changes and focuses its button', async () => {
+    const { user } = await renderBudget();
+    await addCategory(user, 'income', 'Wpływ A');
+    await openYearEditor(user);
+    await typeCell(user, 'Wpływ A', 0, '100');
+    const open = () => screen.findByRole('button', { name: planProposalOpenButton(YEAR + 1) });
+    await user.click(await open());
+    expect(screen.getByRole('heading', { name: planProposalTitle(YEAR + 1) })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: texts.cancelButton }));
+    expect(await open()).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: budgetTexts.nextYear }));
+    expect(await screen.findByLabelText(planCellLabel('Wpływ A', 0, YEAR + 1))).toHaveValue('');
   });
 
   it('shows an archived category with an entry as read-only', async () => {

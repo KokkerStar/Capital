@@ -36,6 +36,7 @@ import {
   type CategoryResolution,
   type ImportBatch,
   type PlanImportCategory,
+  type PlanProposalAmount,
   type TransactionImportReport,
   type Holding,
   type HoldingInput,
@@ -142,6 +143,13 @@ export interface PlanImportSummary {
 
 export type PlanImportError = 'nothingToImport' | 'invalidDraft';
 
+export interface PlanProposalCommit {
+  year: number;
+  amounts: readonly PlanProposalAmount[];
+}
+
+export type PlanProposalError = 'nothingToSave' | 'invalidDraft';
+
 export interface CapitalService {
   listAssetClasses(opts?: { includeArchived?: boolean }): Promise<AssetClass[]>;
   createAssetClass(input: AssetClassInput): Promise<CommandResult<AssetClass>>;
@@ -208,6 +216,11 @@ export interface CapitalService {
 
   /** Plan roczny z arkusza (D30): brakujące kategorie i kwoty > 0; reszta planu bez zmian. */
   commitPlanImport(input: PlanImportCommit): Promise<Result<PlanImportSummary, PlanImportError>>;
+
+  /** Propozycja planu na rok (D35): podane kwoty > 0 w jednej transakcji; reszta planu bez zmian. */
+  commitPlanProposal(
+    input: PlanProposalCommit,
+  ): Promise<Result<{ entries: number }, PlanProposalError>>;
 }
 
 export class NotFoundError extends Error {
@@ -1019,6 +1032,36 @@ export function createCapitalService(db: CapitalDatabase, deps?: Partial<AppDeps
       }
       await commitPlanEntries(db, { categories: newCategories, entries });
       return ok({ entries: entries.length, categories: newCategories.length });
+    },
+
+    async commitPlanProposal({ year, amounts }) {
+      if (amounts.length === 0) {
+        return err('nothingToSave');
+      }
+      const timestamp = resolvedDeps.now();
+      const entries: BudgetPlanEntry[] = [];
+      for (const { categoryId, month, amountMinor } of amounts) {
+        const validation = validatePlanEntry({
+          categoryId,
+          month,
+          amountMinor,
+          currency: BASE_CURRENCY,
+        });
+        if (!validation.ok || amountMinor === 0 || Number(month.slice(0, 4)) !== year) {
+          return err('invalidDraft');
+        }
+        entries.push({
+          id: resolvedDeps.newId(),
+          categoryId,
+          month,
+          amountMinor,
+          currency: BASE_CURRENCY,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        });
+      }
+      await commitPlanEntries(db, { categories: [], entries });
+      return ok({ entries: entries.length });
     },
   };
 }
