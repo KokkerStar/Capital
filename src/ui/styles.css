@@ -3103,6 +3103,10 @@ h3 {
 }
 
 /* Wykresy budżetu na pulpicie (T34, D36) */
+.dashboard-screen > .budget-dashboard:empty {
+  display: none;
+}
+
 .budget-dashboard h3 {
   margin: 0;
   font-size: 1.0625rem;

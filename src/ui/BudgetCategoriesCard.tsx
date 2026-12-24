@@ -9,8 +9,10 @@ const BudgetDonutChart = lazy(() => import('./BudgetDonutChart'));
 /** Podział wykonania na kategorie w wybranym okresie; na telefonie jeden rodzaj naraz (D36). */
 export function BudgetCategoriesCard({
   sections,
+  title = budgetTexts.dashCategoriesTitle,
 }: {
   sections: readonly DashboardSection[];
+  title?: string;
 }): JSX.Element | null {
   const titleId = useId();
   const [selected, setSelected] = useState<BudgetKind>('expense');
@@ -21,7 +23,7 @@ export function BudgetCategoriesCard({
 
   return (
     <section className="dashboard-card" aria-labelledby={titleId}>
-      <h3 id={titleId}>{budgetTexts.dashCategoriesTitle}</h3>
+      <h3 id={titleId}>{title}</h3>
       <div className="category-charts-switch">
         <Segmented
           label={budgetTexts.dashCategoriesSwitch}

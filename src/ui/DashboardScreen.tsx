@@ -1,6 +1,7 @@
 import { lazy, Suspense, useId, useMemo, useState, type JSX } from 'react';
 import { formatIsoDate, formatMoney, formatShareBp } from '../domain';
 import { usePortfolioSnapshot } from '../app';
+import { DashboardBudgetCharts } from './DashboardBudgetCharts';
 import { toAllocationRows, type AllocationMode } from './dashboardData';
 import { lastValuationText, texts, unvaluedHoldingsText } from './texts';
 
@@ -216,6 +217,8 @@ export function DashboardScreen({ onGoToClasses }: { onGoToClasses: () => void }
           ) : null}
         </section>
       ) : null}
+
+      <DashboardBudgetCharts />
     </section>
   );
 }
