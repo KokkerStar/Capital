@@ -34,6 +34,7 @@ import {
   listValuations,
   putAssetClass,
   putHolding,
+  putHoldingWithValuation,
   putSettings,
   putValuation,
 } from './repositories';
@@ -330,6 +331,43 @@ function makeTransaction(overrides: Partial<Transaction> = {}): Transaction {
     ...overrides,
   };
 }
+
+describe('storage/repositories — holding with first valuation (T39)', () => {
+  let db: CapitalDatabase;
+  let dbName: string;
+
+  beforeEach(async () => {
+    const opened = await openTestDb();
+    db = opened.db;
+    dbName = opened.name;
+  });
+
+  afterEach(async () => {
+    await closeAndDeleteDb(db, dbName);
+  });
+
+  it('writes the holding and its valuation together', async () => {
+    const holding = makeHolding();
+    const valuation = makeValuation({ holdingId: holding.id });
+
+    await putHoldingWithValuation(db, holding, valuation);
+
+    expect(await listHoldings(db)).toEqual([holding]);
+    expect(await listValuations(db)).toEqual([valuation]);
+  });
+
+  it('writes nothing when the valuation cannot be stored', async () => {
+    const broken = {
+      ...makeValuation({ holdingId: 'hold-1' }),
+      currency: () => 'PLN',
+    } as unknown as Valuation;
+
+    await expect(putHoldingWithValuation(db, makeHolding(), broken)).rejects.toThrow();
+
+    expect(await listHoldings(db, { includeArchived: true })).toEqual([]);
+    expect(await listValuations(db)).toEqual([]);
+  });
+});
 
 describe('storage/repositories — budget', () => {
   let db: CapitalDatabase;

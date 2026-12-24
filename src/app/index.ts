@@ -35,6 +35,7 @@ export {
   type TransactionImportCommit,
   type TransactionImportError,
   type TransactionDraft,
+  type NewHoldingDraft,
   type ValuationDraft,
 } from './capitalService';
 export { getPersistenceState, requestPersistence, type PersistenceState } from './persistence';
