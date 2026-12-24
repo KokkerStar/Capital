@@ -387,6 +387,7 @@ export const budgetTexts = {
   dashChartsTitle: 'Największe kategorie',
   settingsLegend: 'Ustawienia budżetu',
   startYearLabel: 'Rok startowy',
+  shiftLegend: 'Późne wpływy',
   shiftEnabledLabel: 'Przesuwaj późne wpływy na następny miesiąc',
   shiftFromDayLabel: 'Od dnia miesiąca',
   savingsRateLegend: 'Stopa oszczędności',
