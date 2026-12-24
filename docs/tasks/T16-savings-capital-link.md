@@ -2,7 +2,7 @@
 
 ## Status
 
-`approved` · zaakceptowane przez Człowieka 2026-12-24 (razem z D20) · plan: [`T16-savings-capital-link.plan.md`](T16-savings-capital-link.plan.md)
+`done` · zmergowane w PR #35 (2026-12-24) · plan: [`T16-savings-capital-link.plan.md`](T16-savings-capital-link.plan.md)
 
 ## Cel
 
