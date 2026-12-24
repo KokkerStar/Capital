@@ -106,3 +106,9 @@ export {
   type PeriodTotals,
 } from './budget/performance';
 export { sortByPerformance, topCategories, type ChartSlice } from './budget/charts';
+export {
+  capitalContributions,
+  categoryLink,
+  type CapitalContributions,
+  type CapitalLink,
+} from './budget/contributions';

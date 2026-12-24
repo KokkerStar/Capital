@@ -1,7 +1,130 @@
 import { useId, useRef, useState, type FormEvent, type JSX } from 'react';
-import { useBudgetCategories, useCapitalService } from '../app';
-import type { BudgetCategory, BudgetKind, BudgetValidationCode } from '../domain';
+import { useAssetClasses, useBudgetCategories, useCapitalService, useHoldings } from '../app';
+import {
+  categoryLink,
+  type AssetClass,
+  type BudgetCategory,
+  type BudgetKind,
+  type BudgetValidationCode,
+  type Holding,
+} from '../domain';
+import { linkLabel, linkOptions, linkToValue, valueToLink } from './capitalLinkData';
 import { budgetActionLabel, budgetTexts, budgetValidationMessage, texts } from './texts';
+
+interface CapitalTargets {
+  assetClasses: readonly AssetClass[];
+  holdings: readonly Holding[];
+}
+
+function linkText(category: BudgetCategory, targets: CapitalTargets): string {
+  const label = linkLabel(categoryLink(category), targets.assetClasses, targets.holdings);
+  return label ? `${budgetTexts.linkPrefix} ${label}` : budgetTexts.linkNone;
+}
+
+function LinkForm({
+  category,
+  targets,
+  onDone,
+}: {
+  category: BudgetCategory;
+  targets: CapitalTargets;
+  onDone: () => void;
+}): JSX.Element {
+  const service = useCapitalService();
+  const current = categoryLink(category);
+  const [value, setValue] = useState(linkToValue(current));
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const selectId = useId();
+  const errorId = useId();
+  const options = linkOptions({ ...targets, current });
+  const classOptions = options.filter((o) => o.group === 'classes');
+  const holdingOptions = options.filter((o) => o.group === 'holdings');
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (submitting) {
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const result = await service.setBudgetCategoryLink(category.id, valueToLink(value));
+      if (result.ok) {
+        onDone();
+      } else {
+        setError(budgetTexts.linkError);
+      }
+    } catch {
+      setError(budgetTexts.commandError);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <form
+      className="inline-form budget-name-form"
+      onSubmit={(event) => void handleSubmit(event)}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          onDone();
+        }
+      }}
+      noValidate
+    >
+      <div className="form-row">
+        <div className="field field-grow">
+          <label htmlFor={selectId}>{budgetTexts.linkLabel}</label>
+          <select
+            id={selectId}
+            value={value}
+            autoFocus
+            onChange={(event) => {
+              setValue(event.target.value);
+              setError(null);
+            }}
+            aria-invalid={error ? 'true' : undefined}
+            aria-describedby={error ? errorId : undefined}
+          >
+            <option value="">{budgetTexts.linkNoneOption}</option>
+            {classOptions.length > 0 ? (
+              <optgroup label={budgetTexts.linkClassesGroup}>
+                {classOptions.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+            {holdingOptions.length > 0 ? (
+              <optgroup label={budgetTexts.linkHoldingsGroup}>
+                {holdingOptions.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+          </select>
+          {error ? (
+            <p id={errorId} className="field-error">
+              {error}
+            </p>
+          ) : null}
+        </div>
+        <div className="form-actions">
+          <button type="submit" className="btn btn-primary" disabled={submitting}>
+            {texts.saveButton}
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={onDone}>
+            {texts.cancelButton}
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+}
 
 const KINDS: readonly BudgetKind[] = ['income', 'expense', 'savings'];
 
@@ -108,13 +231,17 @@ function CategoryRow({
   category,
   isFirst,
   isLast,
+  targets,
 }: {
   category: BudgetCategory;
   isFirst: boolean;
   isLast: boolean;
+  /** Tylko dla kategorii oszczędności: cele powiązania z kapitałem (D20). */
+  targets?: CapitalTargets;
 }): JSX.Element {
   const service = useCapitalService();
   const [editing, setEditing] = useState(false);
+  const [linking, setLinking] = useState(false);
   const [failed, setFailed] = useState(false);
 
   async function run(action: () => Promise<unknown>): Promise<void> {
@@ -152,10 +279,36 @@ function CategoryRow({
     );
   }
 
+  if (linking && targets) {
+    return (
+      <li className="budget-category-item">
+        <span className="budget-category-name">{category.name}</span>
+        <LinkForm category={category} targets={targets} onDone={() => setLinking(false)} />
+      </li>
+    );
+  }
+
   return (
     <li className="budget-category-item">
-      <span className="budget-category-name">{category.name}</span>
+      {targets ? (
+        <span className="budget-category-label">
+          <span className="budget-category-name">{category.name}</span>
+          <span className="budget-link">{linkText(category, targets)}</span>
+        </span>
+      ) : (
+        <span className="budget-category-name">{category.name}</span>
+      )}
       <div className="action-group">
+        {targets ? (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            aria-label={`${budgetTexts.linkActionLabel}: ${category.name}`}
+            onClick={() => setLinking(true)}
+          >
+            {budgetTexts.linkButton}
+          </button>
+        ) : null}
         <button
           type="button"
           className="btn btn-ghost"
@@ -203,9 +356,11 @@ function CategoryRow({
 function KindSection({
   kind,
   categories,
+  targets,
 }: {
   kind: BudgetKind;
   categories: BudgetCategory[];
+  targets: CapitalTargets;
 }): JSX.Element {
   const service = useCapitalService();
   const headingId = useId();
@@ -223,6 +378,7 @@ function KindSection({
               category={category}
               isFirst={index === 0}
               isLast={index === categories.length - 1}
+              targets={kind === 'savings' ? targets : undefined}
             />
           ))}
         </ul>
@@ -244,7 +400,13 @@ function KindSection({
   );
 }
 
-function ArchivedCategories({ categories }: { categories: BudgetCategory[] }): JSX.Element | null {
+function ArchivedCategories({
+  categories,
+  targets,
+}: {
+  categories: BudgetCategory[];
+  targets: CapitalTargets;
+}): JSX.Element | null {
   const service = useCapitalService();
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -277,6 +439,9 @@ function ArchivedCategories({ categories }: { categories: BudgetCategory[] }): J
           <li key={category.id} className="archived-item">
             <span className="archived-name">
               {category.name} · {budgetTexts.kindTitles[category.kind]}
+              {category.kind === 'savings' ? (
+                <span className="budget-link">{linkText(category, targets)}</span>
+              ) : null}
             </span>
             <button
               type="button"
@@ -300,8 +465,10 @@ function ArchivedCategories({ categories }: { categories: BudgetCategory[] }): J
 
 export function BudgetCategoriesSection(): JSX.Element {
   const categories = useBudgetCategories({ includeArchived: true });
+  const assetClasses = useAssetClasses({ includeArchived: true });
+  const holdings = useHoldings({ includeArchived: true });
 
-  if (categories === undefined) {
+  if (categories === undefined || assetClasses === undefined || holdings === undefined) {
     return (
       <p className="status-message" role="status">
         {budgetTexts.loading}
@@ -311,6 +478,7 @@ export function BudgetCategoriesSection(): JSX.Element {
 
   const active = categories.filter((category) => !category.archived);
   const archived = categories.filter((category) => category.archived);
+  const targets: CapitalTargets = { assetClasses, holdings };
 
   return (
     <div className="budget-categories">
@@ -319,9 +487,10 @@ export function BudgetCategoriesSection(): JSX.Element {
           key={kind}
           kind={kind}
           categories={active.filter((category) => category.kind === kind)}
+          targets={targets}
         />
       ))}
-      <ArchivedCategories categories={archived} />
+      <ArchivedCategories categories={archived} targets={targets} />
     </div>
   );
 }

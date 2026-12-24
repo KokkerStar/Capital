@@ -892,4 +892,44 @@ describe('CapitalProvider', () => {
       expect(screen.getByTestId('tx')).toHaveTextContent('count:0');
     });
   });
+
+  it('re-renders useBudgetCategories after setBudgetCategoryLink', async () => {
+    const dbName = nextDbName();
+    let capturedService: CapitalService | undefined;
+
+    function LinkProbe(): JSX.Element {
+      const items = useBudgetCategories();
+      const linked = items?.[0]?.linkedAssetClassId;
+      return <span data-testid="link">{items === undefined ? 'loading' : (linked ?? 'none')}</span>;
+    }
+
+    render(
+      <CapitalProvider dbName={dbName}>
+        <Probe
+          onService={(service) => {
+            capturedService = service;
+          }}
+        />
+        <LinkProbe />
+      </CapitalProvider>,
+    );
+
+    await waitFor(() => {
+      expect(capturedService).toBeDefined();
+    });
+    let classId = '';
+    await act(async () => {
+      const cat = await capturedService!.createBudgetCategory({
+        kind: 'savings',
+        name: 'Oszczędność C',
+      });
+      if (!cat.ok) throw new Error('setup');
+      classId = (await capturedService!.listAssetClasses())[0]!.id;
+      await capturedService!.setBudgetCategoryLink(cat.value.id, { assetClassId: classId });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('link')).toHaveTextContent(classId);
+    });
+  });
 });

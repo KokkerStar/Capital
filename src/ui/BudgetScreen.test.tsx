@@ -238,4 +238,77 @@ describe('BudgetScreen (via App)', () => {
       new Date().getFullYear(),
     );
   });
+
+  describe('capital link (T16)', () => {
+    async function addHolding(
+      user: ReturnType<typeof userEvent.setup>,
+      className: string,
+      name: string,
+    ) {
+      await user.click(screen.getByRole('button', { name: texts.navClasses }));
+      const section = await screen.findByRole('region', { name: className });
+      await user.type(within(section).getByLabelText(texts.holdingNameLabel), name);
+      await user.click(within(section).getByRole('button', { name: texts.addHoldingButton }));
+      await within(section).findByText(name);
+      await user.click(screen.getByRole('button', { name: texts.navBudget }));
+      await screen.findAllByRole('heading', { level: 3 });
+    }
+
+    function linkButton(name: string) {
+      return screen.getByRole('button', { name: `${budgetTexts.linkActionLabel}: ${name}` });
+    }
+
+    it('links a savings category to a holding and clears it with Brak', async () => {
+      const { user } = await renderBudget();
+      await addHolding(user, 'Akcje', 'Pozycja A');
+      await addCategory(user, 'savings', 'Oszczędność C');
+      const section = kindSection('savings');
+      await within(section).findByText('Oszczędność C');
+      expect(within(section).getByText(budgetTexts.linkNone)).toBeInTheDocument();
+
+      await user.click(linkButton('Oszczędność C'));
+      await user.selectOptions(
+        within(section).getByLabelText(budgetTexts.linkLabel),
+        'Pozycja A (Akcje)',
+      );
+      await user.click(within(section).getByRole('button', { name: texts.saveButton }));
+      expect(
+        await within(section).findByText(`${budgetTexts.linkPrefix} Pozycja A (Akcje)`),
+      ).toBeInTheDocument();
+
+      await user.click(linkButton('Oszczędność C'));
+      await user.selectOptions(
+        within(section).getByLabelText(budgetTexts.linkLabel),
+        budgetTexts.linkNoneOption,
+      );
+      await user.click(within(section).getByRole('button', { name: texts.saveButton }));
+      expect(await within(section).findByText(budgetTexts.linkNone)).toBeInTheDocument();
+    });
+
+    it('offers no link button for income and expense categories', async () => {
+      const { user } = await renderBudget();
+      await addCategory(user, 'income', 'Wpływ A');
+      await addCategory(user, 'expense', 'Wydatek B');
+      await within(kindSection('expense')).findByText('Wydatek B');
+
+      expect(
+        screen.queryByRole('button', { name: new RegExp(budgetTexts.linkActionLabel) }),
+      ).toBeNull();
+      expect(screen.queryByText(budgetTexts.linkNone)).toBeNull();
+    });
+
+    it('closes the link editor on Escape without changes', async () => {
+      const { user } = await renderBudget();
+      await addCategory(user, 'savings', 'Oszczędność C');
+      const section = kindSection('savings');
+      await within(section).findByText('Oszczędność C');
+
+      await user.click(linkButton('Oszczędność C'));
+      await user.selectOptions(within(section).getByLabelText(budgetTexts.linkLabel), 'Akcje');
+      await user.keyboard('{Escape}');
+
+      expect(within(section).queryByLabelText(budgetTexts.linkLabel)).toBeNull();
+      expect(within(section).getByText(budgetTexts.linkNone)).toBeInTheDocument();
+    });
+  });
 });

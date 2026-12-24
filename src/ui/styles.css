@@ -1241,3 +1241,32 @@ input[type='checkbox']:focus-visible {
   min-width: 0;
   gap: 0.25rem;
 }
+
+/* --- Powiązanie z kapitałem (T16) --- */
+.budget-category-label {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.budget-category-label .budget-category-name {
+  flex: none;
+}
+
+.budget-link {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.budget-category-item > .inline-form {
+  flex: 1 1 100%;
+}
+
+.capital-contributions {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}

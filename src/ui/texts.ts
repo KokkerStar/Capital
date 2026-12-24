@@ -338,6 +338,16 @@ export const budgetTexts = {
     positive: 'Wpisz kwotę większą od zera.',
     detailsTooLong: 'Opis może mieć najwyżej 500 znaków.',
   },
+  linkPrefix: 'Powiązanie:',
+  linkNone: 'Bez powiązania z kapitałem',
+  linkButton: 'Powiąż',
+  linkActionLabel: 'Powiąż z kapitałem',
+  linkLabel: 'Powiązanie z kapitałem',
+  linkNoneOption: 'Brak',
+  linkClassesGroup: 'Klasy',
+  linkHoldingsGroup: 'Pozycje',
+  linkError: 'Wybierz aktywną klasę lub pozycję.',
+  contributions: 'Wpłaty z budżetu:',
   settingsLegend: 'Ustawienia budżetu',
   startYearLabel: 'Rok startowy',
   shiftEnabledLabel: 'Przesuwaj późne wpływy na następny miesiąc',
@@ -405,4 +415,8 @@ export function transactionActionLabel(
 ): string {
   const prefix = action === 'edit' ? texts.editButton : texts.deleteButton;
   return `${prefix}: ${formattedDate}, ${categoryName}, ${formattedAmount}`;
+}
+
+export function contributionsText(formattedAmount: string): string {
+  return `${budgetTexts.contributions} ${formattedAmount}`;
 }

@@ -1,5 +1,6 @@
 import { useId, useMemo, useState, type JSX } from 'react';
 import {
+  capitalContributions,
   err,
   latestValuation,
   type AssetClass,
@@ -10,7 +11,10 @@ import {
 import {
   useAssetClasses,
   useCapitalService,
+  useBudgetCategories,
   useHoldings,
+  useToday,
+  useTransactions,
   useValuations,
   type CommandResult,
 } from '../app';
@@ -24,6 +28,9 @@ export function ClassesScreen(): JSX.Element {
   const allClasses = useAssetClasses({ includeArchived: true });
   const allHoldings = useHoldings({ includeArchived: true });
   const allValuations = useValuations();
+  const transactions = useTransactions();
+  const budgetCategories = useBudgetCategories({ includeArchived: true });
+  const today = useToday();
   const [showArchived, setShowArchived] = useState(false);
   const [createClassFailed, setCreateClassFailed] = useState(false);
   const showArchivedId = useId();
@@ -78,6 +85,18 @@ export function ClassesScreen(): JSX.Element {
     };
   }, [allClasses, allHoldings, allValuations]);
 
+  const contributions = useMemo(
+    () =>
+      capitalContributions({
+        transactions: transactions ?? [],
+        categories: budgetCategories ?? [],
+        holdings: allHoldings ?? [],
+        assetClasses: allClasses ?? [],
+        asOf: today,
+      }),
+    [transactions, budgetCategories, allHoldings, allClasses, today],
+  );
+
   async function handleCreateClass(input: AssetClassInput): Promise<CommandResult<AssetClass>> {
     setCreateClassFailed(false);
     try {
@@ -122,6 +141,8 @@ export function ClassesScreen(): JSX.Element {
               assetClass={assetClass}
               holdings={activeHoldingsByClass.get(assetClass.id) ?? []}
               latestByHolding={latestByHolding}
+              contributionMinor={contributions.byClass.get(assetClass.id)}
+              contributionsByHolding={contributions.byHolding}
               onUpdateClass={(id, input) => service.updateAssetClass(id, input)}
               onArchiveClass={async (id) => {
                 await service.setAssetClassArchived(id, true);

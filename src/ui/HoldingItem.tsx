@@ -1,13 +1,28 @@
 import { useEffect, useId, useRef, useState, type JSX } from 'react';
-import { err, formatIsoDate, formatMoney, type Holding, type Valuation } from '../domain';
+import {
+  BASE_CURRENCY,
+  err,
+  formatIsoDate,
+  formatMoney,
+  type Holding,
+  type Valuation,
+} from '../domain';
 import type { CommandResult } from '../app';
 import { HoldingForm } from './HoldingForm';
-import { holdingValuationsLabel, itemLabel, texts, valuationDateText } from './texts';
+import {
+  contributionsText,
+  holdingValuationsLabel,
+  itemLabel,
+  texts,
+  valuationDateText,
+} from './texts';
 import { ValuationsPanel } from './ValuationsPanel';
 
 interface HoldingItemProps {
   holding: Holding;
   latest?: Valuation;
+  /** Wpłaty z budżetu na pozycję (D20). */
+  contributionMinor?: number;
   onUpdate: (
     id: string,
     input: { assetClassId: string; name: string; note?: string },
@@ -18,6 +33,7 @@ interface HoldingItemProps {
 export function HoldingItem({
   holding,
   latest,
+  contributionMinor,
   onUpdate,
   onArchive,
 }: HoldingItemProps): JSX.Element {
@@ -106,6 +122,11 @@ export function HoldingItem({
             ) : (
               <span className="holding-no-valuation">{texts.noValuation}</span>
             )}
+            {contributionMinor !== undefined && contributionMinor > 0 ? (
+              <span className="capital-contributions">
+                {contributionsText(formatMoney(contributionMinor, BASE_CURRENCY))}
+              </span>
+            ) : null}
           </div>
           <div className="action-group">
             <button

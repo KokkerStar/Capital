@@ -13,6 +13,7 @@ import {
   validateAssetClass,
   validateBudgetCategory,
   validateBudgetSettings,
+  categoryLink,
   validatePlanEntry,
   validateTransaction,
   validateHolding,
@@ -26,6 +27,7 @@ import {
   type BudgetCategory,
   type BudgetCategoryInput,
   type BudgetKind,
+  type CapitalLink,
   type BudgetPlanEntry,
   type BudgetSettings,
   type BudgetValidationIssue,
@@ -128,6 +130,11 @@ export interface CapitalService {
     month: IsoMonth,
     amountMinor: number,
   ): Promise<BudgetCommandResult<BudgetPlanEntry | null>>;
+
+  setBudgetCategoryLink(
+    id: string,
+    link: CapitalLink | null,
+  ): Promise<BudgetCommandResult<BudgetCategory>>;
 
   listTransactions(opts?: { from?: IsoDate; to?: IsoDate }): Promise<Transaction[]>;
   addTransaction(input: TransactionDraft): Promise<BudgetCommandResult<Transaction>>;
@@ -543,6 +550,43 @@ export function createCapitalService(db: CapitalDatabase, deps?: Partial<AppDeps
         archived,
         updatedAt: resolvedDeps.now(),
       };
+      await putBudgetCategory(db, updated);
+      return ok(updated);
+    },
+
+    async setBudgetCategoryLink(id, link) {
+      const existing = await getBudgetCategory(db, id);
+      if (!existing) {
+        throw new NotFoundError(`BudgetCategory "${id}" not found`);
+      }
+      if (existing.kind !== 'savings') {
+        return err([{ field: 'kind', code: 'kindMismatch' }]);
+      }
+
+      if (link) {
+        const current = categoryLink(existing);
+        const unchanged =
+          current !== undefined &&
+          ('holdingId' in link
+            ? 'holdingId' in current && current.holdingId === link.holdingId
+            : 'assetClassId' in current && current.assetClassId === link.assetClassId);
+        const target =
+          'holdingId' in link
+            ? await getHolding(db, link.holdingId)
+            : await getAssetClass(db, link.assetClassId);
+        if (!target || (target.archived && !unchanged)) {
+          return err([{ field: 'link', code: 'required' }]);
+        }
+      }
+
+      const updated: BudgetCategory = { ...existing, updatedAt: resolvedDeps.now() };
+      delete updated.linkedAssetClassId;
+      delete updated.linkedHoldingId;
+      if (link && 'holdingId' in link) {
+        updated.linkedHoldingId = link.holdingId;
+      } else if (link) {
+        updated.linkedAssetClassId = link.assetClassId;
+      }
       await putBudgetCategory(db, updated);
       return ok(updated);
     },
