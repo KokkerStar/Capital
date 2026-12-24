@@ -261,6 +261,7 @@ export const budgetTexts = {
   title: 'Budżet',
   tabsLabel: 'Sekcje budżetu',
   tabCategories: 'Kategorie',
+  tabPlan: 'Plan',
   tabSettings: 'Ustawienia',
   loading: 'Wczytywanie…',
   kindTitles: { income: 'Wpływy', expense: 'Wydatki', savings: 'Oszczędności' } as Record<
@@ -276,6 +277,30 @@ export const budgetTexts = {
   moveDownButton: 'W dół',
   archivedTitle: 'Zarchiwizowane',
   commandError: 'Nie udało się zapisać zmiany. Spróbuj ponownie.',
+  planEmpty: 'Dodaj kategorie w zakładce Kategorie, aby zaplanować budżet.',
+  planYearLabel: 'Rok planu',
+  previousYear: 'Poprzedni rok',
+  nextYear: 'Następny rok',
+  planCategoryHeader: 'Kategoria',
+  planTotalHeader: 'Suma',
+  planSectionTotal: 'Razem',
+  planToBeAllocated: 'Do rozdysponowania',
+  planArchivedSuffix: '(archiwum)',
+  monthShort: ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'],
+  monthLong: [
+    'styczeń',
+    'luty',
+    'marzec',
+    'kwiecień',
+    'maj',
+    'czerwiec',
+    'lipiec',
+    'sierpień',
+    'wrzesień',
+    'październik',
+    'listopad',
+    'grudzień',
+  ],
   settingsLegend: 'Ustawienia budżetu',
   startYearLabel: 'Rok startowy',
   shiftEnabledLabel: 'Przesuwaj późne wpływy na następny miesiąc',
@@ -320,4 +345,8 @@ export function budgetActionLabel(
     restore: texts.restoreButton,
   } as const;
   return `${labels[action]}: ${name}`;
+}
+
+export function planCellLabel(categoryName: string, monthIndex: number, year: number): string {
+  return `${categoryName}, ${budgetTexts.monthLong[monthIndex] ?? ''} ${year}`;
 }

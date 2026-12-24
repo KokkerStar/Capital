@@ -1,0 +1,233 @@
+import 'fake-indexeddb/auto';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from './App';
+import { PlanCell } from './PlanCell';
+import { budgetActionLabel, budgetTexts, planCellLabel, texts } from './texts';
+
+function deleteDb(name: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.deleteDatabase(name);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => resolve();
+  });
+}
+
+const YEAR = new Date().getFullYear();
+
+function norm(text: string | null | undefined): string {
+  return (text ?? '').replace(/\s/g, ' ');
+}
+
+function rowCells(table: HTMLElement, rowHeader: string): HTMLElement[] {
+  const header = within(table).getByRole('rowheader', { name: new RegExp(`^${rowHeader}`) });
+  return Array.from(header.closest('tr')!.querySelectorAll('td'));
+}
+
+function lastCellText(table: HTMLElement, rowHeader: string): string {
+  const cells = rowCells(table, rowHeader);
+  return norm(cells[cells.length - 1]!.textContent);
+}
+
+describe('BudgetPlanSection (via App)', () => {
+  const createdDbs: string[] = [];
+
+  afterEach(async () => {
+    cleanup();
+    while (createdDbs.length > 0) {
+      await deleteDb(createdDbs.pop()!);
+    }
+  });
+
+  async function renderBudget() {
+    const user = userEvent.setup();
+    const dbName = `capital-test-${crypto.randomUUID()}`;
+    createdDbs.push(dbName);
+    render(<App dbName={dbName} />);
+    await screen.findByRole('heading', { level: 2, name: texts.dashboardTitle });
+    await user.click(screen.getByRole('button', { name: texts.navBudget }));
+    await screen.findByRole('heading', { level: 2, name: budgetTexts.title });
+    return { user };
+  }
+
+  async function addCategory(
+    user: ReturnType<typeof userEvent.setup>,
+    kind: 'income' | 'expense' | 'savings',
+    name: string,
+  ): Promise<void> {
+    await screen.findAllByRole('heading', { level: 3 });
+    const section = screen.getByRole('region', { name: budgetTexts.kindTitles[kind] });
+    await user.type(within(section).getByLabelText(budgetTexts.newCategoryLabel), name);
+    await user.click(within(section).getByRole('button', { name: budgetTexts.addButton }));
+    await within(section).findByText(name);
+  }
+
+  async function openPlan(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+    await user.click(screen.getByRole('button', { name: budgetTexts.tabPlan }));
+  }
+
+  async function typeCell(
+    user: ReturnType<typeof userEvent.setup>,
+    category: string,
+    monthIndex: number,
+    value: string,
+    finish = '{Tab}',
+  ): Promise<HTMLElement> {
+    const input = await screen.findByLabelText(planCellLabel(category, monthIndex, YEAR));
+    await user.clear(input);
+    await user.type(input, `${value}${finish}`);
+    return input;
+  }
+
+  it('asks to add categories when there are none', async () => {
+    const { user } = await renderBudget();
+    await openPlan(user);
+    expect(await screen.findByText(budgetTexts.planEmpty)).toBeInTheDocument();
+  });
+
+  it('updates row, section and to-be-allocated totals after editing cells', async () => {
+    const { user } = await renderBudget();
+    await addCategory(user, 'income', 'Wpływ A');
+    await addCategory(user, 'expense', 'Wydatek B');
+    await openPlan(user);
+
+    await typeCell(user, 'Wpływ A', 0, '5000');
+    const income = await screen.findByRole('table', { name: 'Wpływy' });
+    await expect.poll(() => lastCellText(income, 'Wpływ A')).toBe('5000,00 zł');
+    expect(lastCellText(income, budgetTexts.planSectionTotal)).toBe('5000,00 zł');
+    const allocated = screen.getByRole('table', { name: budgetTexts.planToBeAllocated });
+    expect(norm(rowCells(allocated, budgetTexts.planToBeAllocated)[0]!.textContent)).toBe(
+      '5000,00 zł',
+    );
+
+    await typeCell(user, 'Wydatek B', 0, '1200,50');
+    await expect
+      .poll(() => norm(rowCells(allocated, budgetTexts.planToBeAllocated)[0]!.textContent))
+      .toBe('3799,50 zł');
+
+    await typeCell(user, 'Wydatek B', 1, '300');
+    await expect
+      .poll(() => rowCells(allocated, budgetTexts.planToBeAllocated)[1]!.className)
+      .toContain('amount-negative');
+
+    const feb = await typeCell(user, 'Wydatek B', 1, '');
+    expect(feb).toHaveValue('');
+    const expense = screen.getByRole('table', { name: 'Wydatki' });
+    await expect.poll(() => lastCellText(expense, 'Wydatek B')).toBe('1200,50 zł');
+    expect(rowCells(allocated, budgetTexts.planToBeAllocated)[1]!.className).not.toContain(
+      'amount-negative',
+    );
+  });
+
+  it('shows a decimals error and keeps totals unchanged', async () => {
+    const { user } = await renderBudget();
+    await addCategory(user, 'income', 'Wpływ A');
+    await openPlan(user);
+
+    const input = await typeCell(user, 'Wpływ A', 2, '12,345', '{Enter}');
+
+    expect(await screen.findByText(texts.validation.tooManyDecimals)).toBeInTheDocument();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    const income = screen.getByRole('table', { name: 'Wpływy' });
+    expect(lastCellText(income, 'Wpływ A')).toBe('0,00 zł');
+  });
+
+  it('switches years and keeps values per year', async () => {
+    const { user } = await renderBudget();
+    await addCategory(user, 'income', 'Wpływ A');
+    await openPlan(user);
+    await typeCell(user, 'Wpływ A', 0, '100');
+    const income = await screen.findByRole('table', { name: 'Wpływy' });
+    await expect.poll(() => lastCellText(income, 'Wpływ A')).toBe('100,00 zł');
+
+    await user.click(screen.getByRole('button', { name: budgetTexts.nextYear }));
+    const nextInput = await screen.findByLabelText(planCellLabel('Wpływ A', 0, YEAR + 1));
+    expect(nextInput).toHaveValue('');
+
+    await user.click(screen.getByRole('button', { name: budgetTexts.previousYear }));
+    expect(await screen.findByLabelText(planCellLabel('Wpływ A', 0, YEAR))).toHaveValue('100,00');
+  });
+
+  it('shows an archived category with an entry as read-only', async () => {
+    const { user } = await renderBudget();
+    await addCategory(user, 'expense', 'Wydatek B');
+    await openPlan(user);
+    await typeCell(user, 'Wydatek B', 4, '50');
+    const expense = await screen.findByRole('table', { name: 'Wydatki' });
+    await expect.poll(() => lastCellText(expense, 'Wydatek B')).toBe('50,00 zł');
+
+    await user.click(screen.getByRole('button', { name: budgetTexts.tabCategories }));
+    await user.click(
+      await screen.findByRole('button', { name: budgetActionLabel('archive', 'Wydatek B') }),
+    );
+    await screen.findByText(`${budgetTexts.archivedTitle} (1)`);
+    await openPlan(user);
+
+    const archivedInput = await screen.findByLabelText(planCellLabel('Wydatek B', 4, YEAR));
+    expect(archivedInput).toHaveAttribute('readonly');
+    expect(
+      screen.getByRole('rowheader', { name: `Wydatek B ${budgetTexts.planArchivedSuffix}` }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('PlanCell', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('saves once for Enter followed by blur without changes', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn(async () => true);
+    render(<PlanCell label="Komórka" amountMinor={0} onSave={onSave} />);
+
+    const input = screen.getByLabelText('Komórka');
+    await user.type(input, '12,5{Enter}');
+    await user.tab();
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith(1250);
+  });
+
+  it('restores the saved value on Escape without saving', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn(async () => true);
+    render(<PlanCell label="Komórka" amountMinor={10_000} onSave={onSave} />);
+
+    const input = screen.getByLabelText('Komórka');
+    expect(input).toHaveValue('100,00');
+    await user.clear(input);
+    await user.type(input, '7{Escape}');
+
+    expect(input).toHaveValue('100,00');
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('does not save when the text did not change and saves 0 for an emptied field', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn(async () => true);
+    render(<PlanCell label="Komórka" amountMinor={10_000} onSave={onSave} />);
+
+    const input = screen.getByLabelText('Komórka');
+    await user.click(input);
+    await user.tab();
+    expect(onSave).not.toHaveBeenCalled();
+
+    await user.clear(input);
+    await user.tab();
+    expect(onSave).toHaveBeenCalledWith(0);
+  });
+
+  it('rejects a negative amount without saving', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn(async () => true);
+    render(<PlanCell label="Komórka" amountMinor={0} onSave={onSave} />);
+
+    await user.type(screen.getByLabelText('Komórka'), '-5{Enter}');
+
+    expect(await screen.findByText(texts.validation.invalidAmount)).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+});

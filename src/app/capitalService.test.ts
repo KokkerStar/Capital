@@ -849,4 +849,78 @@ describe('capitalService', () => {
       expect((await service.getSettings()).baseCurrency).toBe('PLN');
     });
   });
+
+  describe('budget plan', () => {
+    async function category(kind: 'income' | 'expense' = 'expense', name = 'Wydatek B') {
+      const r = await service.createBudgetCategory({ kind, name });
+      if (!r.ok) throw new Error('setup');
+      return r.value;
+    }
+
+    it('creates a plan entry and lists it for its year', async () => {
+      const cat = await category();
+      const result = await service.setPlanAmount(cat.id, '2026-01', 500_000);
+
+      expect(result.ok).toBe(true);
+      const entries = await service.listPlanEntries({ year: 2026 });
+      expect(entries).toHaveLength(1);
+      expect(entries[0]).toMatchObject({
+        categoryId: cat.id,
+        month: '2026-01',
+        amountMinor: 500_000,
+        currency: 'PLN',
+      });
+    });
+
+    it('updates the same entry keeping id and createdAt', async () => {
+      const cat = await category();
+      const first = await service.setPlanAmount(cat.id, '2026-01', 500_000);
+      const second = await service.setPlanAmount(cat.id, '2026-01', 600_000);
+      if (!first.ok || !second.ok || !first.value || !second.value) throw new Error('setup');
+
+      expect(second.value.id).toBe(first.value.id);
+      expect(second.value.createdAt).toBe(first.value.createdAt);
+      expect(second.value.updatedAt > first.value.updatedAt).toBe(true);
+      expect(second.value.amountMinor).toBe(600_000);
+      expect(await service.listPlanEntries({ year: 2026 })).toHaveLength(1);
+    });
+
+    it('amount 0 deletes an existing entry and is a no-op without one', async () => {
+      const cat = await category();
+      await service.setPlanAmount(cat.id, '2026-02', 1_000);
+
+      expect(await service.setPlanAmount(cat.id, '2026-02', 0)).toEqual({ ok: true, value: null });
+      expect(await service.listPlanEntries({ year: 2026 })).toEqual([]);
+      expect(await service.setPlanAmount(cat.id, '2026-03', 0)).toEqual({ ok: true, value: null });
+      expect(await service.listPlanEntries({ year: 2026 })).toEqual([]);
+    });
+
+    it('rejects a negative amount, a bad month, an archived or missing category', async () => {
+      const cat = await category();
+      const archived = await category('income', 'Wpływ A');
+      await service.setBudgetCategoryArchived(archived.id, true);
+
+      const neg = await service.setPlanAmount(cat.id, '2026-01', -1);
+      const month = await service.setPlanAmount(cat.id, '2026-13' as never, 100);
+      const arch = await service.setPlanAmount(archived.id, '2026-01', 100);
+      const missing = await service.setPlanAmount('missing', '2026-01', 100);
+
+      expect(!neg.ok && neg.error.map((i) => i.field)).toEqual(['amountMinor']);
+      expect(!month.ok && month.error.map((i) => i.field)).toEqual(['month']);
+      expect(arch).toEqual({ ok: false, error: [{ field: 'categoryId', code: 'required' }] });
+      expect(missing).toEqual({ ok: false, error: [{ field: 'categoryId', code: 'required' }] });
+      expect(await service.listPlanEntries({ year: 2026 })).toEqual([]);
+    });
+
+    it('lists only entries of the requested year', async () => {
+      const cat = await category();
+      await service.setPlanAmount(cat.id, '2025-12', 1);
+      await service.setPlanAmount(cat.id, '2026-06', 2);
+      await service.setPlanAmount(cat.id, '2027-01', 3);
+
+      expect((await service.listPlanEntries({ year: 2026 })).map((e) => e.month)).toEqual([
+        '2026-06',
+      ]);
+    });
+  });
 });

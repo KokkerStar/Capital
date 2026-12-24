@@ -1003,3 +1003,102 @@ input[type='checkbox']:focus-visible {
   align-items: center;
   gap: 0.5rem;
 }
+
+/* --- Plan budżetu (T14) --- */
+.plan-year-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.plan-year {
+  font-weight: 600;
+  font-size: 1.125rem;
+  min-width: 3.5rem;
+  text-align: center;
+}
+
+.plan-table-wrapper {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-bottom: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.plan-table {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-size: 0.875rem;
+}
+
+.plan-table caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 0.75rem 0.75rem 0.25rem;
+}
+
+.plan-table th,
+.plan-table td {
+  padding: 0.25rem 0.375rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.plan-table thead th {
+  text-align: right;
+  font-weight: 500;
+}
+
+.plan-table thead th.plan-sticky,
+.plan-table th[scope='row'] {
+  text-align: left;
+}
+
+.plan-sticky {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plan-amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-total {
+  font-weight: 600;
+}
+
+.amount-negative {
+  color: #b91c1c;
+}
+
+.plan-table tfoot th,
+.plan-table tfoot td {
+  font-weight: 600;
+}
+
+.plan-input {
+  width: 6rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-row-archived th,
+.plan-row-archived .plan-input {
+  color: var(--text-muted, #6b7280);
+}
+
+.plan-cell-error {
+  white-space: normal;
+  max-width: 10rem;
+  font-size: 0.75rem;
+}

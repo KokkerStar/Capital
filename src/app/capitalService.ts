@@ -13,6 +13,7 @@ import {
   validateAssetClass,
   validateBudgetCategory,
   validateBudgetSettings,
+  validatePlanEntry,
   validateHolding,
   validateValuation,
   type AppSettings,
@@ -23,31 +24,37 @@ import {
   type BackupIssue,
   type BudgetCategory,
   type BudgetCategoryInput,
+  type BudgetPlanEntry,
   type BudgetSettings,
   type BudgetValidationIssue,
   type Holding,
   type HoldingInput,
   type IsoDate,
+  type IsoMonth,
   type Result,
   type ValidationIssue,
   type Valuation,
   type ValuationInput,
 } from '../domain';
 import {
+  deletePlanEntry,
   deleteValuation,
   exportAll,
   getAssetClass,
   getBudgetCategory,
   getHolding,
+  getPlanEntry,
   getSettings,
   listAssetClasses,
   listBudgetCategories,
   listHoldings,
+  listPlanEntries,
   listValuations,
   putAssetClass,
   putBudgetCategories,
   putBudgetCategory,
   putHolding,
+  putPlanEntry,
   putSettings,
   putValuation,
   replaceAll,
@@ -99,6 +106,13 @@ export interface CapitalService {
   moveBudgetCategory(id: string, direction: 'up' | 'down'): Promise<void>;
   getBudgetSettings(): Promise<BudgetSettings>;
   updateBudgetSettings(input: BudgetSettings): Promise<BudgetCommandResult<BudgetSettings>>;
+
+  listPlanEntries(opts: { year: number }): Promise<BudgetPlanEntry[]>;
+  setPlanAmount(
+    categoryId: string,
+    month: IsoMonth,
+    amountMinor: number,
+  ): Promise<BudgetCommandResult<BudgetPlanEntry | null>>;
 
   exportBackup(): Promise<{ fileName: string; json: string }>;
   previewImport(text: string): Promise<Result<ImportPreview, BackupIssue[]>>;
@@ -534,6 +548,51 @@ export function createCapitalService(db: CapitalDatabase, deps?: Partial<AppDeps
 
       await putSettings(db, { ...settings, budget: validation.value });
       return ok(validation.value);
+    },
+
+    async listPlanEntries({ year }) {
+      const yyyy = String(year).padStart(4, '0');
+      return listPlanEntries(db, { fromMonth: `${yyyy}-01`, toMonth: `${yyyy}-12` });
+    },
+
+    async setPlanAmount(categoryId, month, amountMinor) {
+      const validation = validatePlanEntry({
+        categoryId,
+        month,
+        amountMinor,
+        currency: BASE_CURRENCY,
+      });
+      if (!validation.ok) {
+        return validation;
+      }
+
+      const category = await getBudgetCategory(db, categoryId);
+      if (!category || category.archived) {
+        return err([{ field: 'categoryId', code: 'required' }]);
+      }
+
+      const existing = await getPlanEntry(db, categoryId, month);
+      if (amountMinor === 0) {
+        if (existing) {
+          await deletePlanEntry(db, existing.id);
+        }
+        return ok(null);
+      }
+
+      const timestamp = resolvedDeps.now();
+      const record: BudgetPlanEntry = existing
+        ? { ...existing, amountMinor, updatedAt: timestamp }
+        : {
+            id: resolvedDeps.newId(),
+            categoryId,
+            month,
+            amountMinor,
+            currency: BASE_CURRENCY,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          };
+      await putPlanEntry(db, record);
+      return ok(record);
     },
 
     async exportBackup() {
