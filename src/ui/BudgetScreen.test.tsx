@@ -1,0 +1,230 @@
+import 'fake-indexeddb/auto';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
+import { App } from './App';
+import { budgetActionLabel, budgetTexts, texts } from './texts';
+
+function deleteDb(name: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.deleteDatabase(name);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => resolve();
+  });
+}
+
+describe('BudgetScreen (via App)', () => {
+  const createdDbs: string[] = [];
+
+  afterEach(async () => {
+    cleanup();
+    while (createdDbs.length > 0) {
+      await deleteDb(createdDbs.pop()!);
+    }
+  });
+
+  async function renderBudget(dbName = `capital-test-${crypto.randomUUID()}`) {
+    const user = userEvent.setup();
+    if (!createdDbs.includes(dbName)) {
+      createdDbs.push(dbName);
+    }
+    const view = render(<App dbName={dbName} />);
+    await screen.findByRole('heading', { level: 2, name: texts.dashboardTitle });
+    await user.click(screen.getByRole('button', { name: texts.navBudget }));
+    await screen.findByRole('heading', { level: 2, name: budgetTexts.title });
+    return { user, dbName, view };
+  }
+
+  function kindSection(kind: 'income' | 'expense' | 'savings'): HTMLElement {
+    return screen.getByRole('region', { name: budgetTexts.kindTitles[kind] });
+  }
+
+  async function addCategory(
+    user: ReturnType<typeof userEvent.setup>,
+    kind: 'income' | 'expense' | 'savings',
+    name: string,
+  ): Promise<void> {
+    const section = kindSection(kind);
+    const input = within(section).getByLabelText(budgetTexts.newCategoryLabel);
+    await user.clear(input);
+    if (name.length > 0) {
+      await user.type(input, name);
+    }
+    await user.click(within(section).getByRole('button', { name: budgetTexts.addButton }));
+  }
+
+  function namesIn(kind: 'income' | 'expense' | 'savings'): string[] {
+    return Array.from(kindSection(kind).querySelectorAll('.budget-category-name')).map(
+      (el) => el.textContent ?? '',
+    );
+  }
+
+  it('shows the Budżet heading, the active Kategorie tab and three empty sections', async () => {
+    await renderBudget();
+
+    expect(await screen.findByRole('button', { name: budgetTexts.tabCategories })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: budgetTexts.tabSettings })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    const headings = (await screen.findAllByRole('heading', { level: 3 })).map(
+      (h) => h.textContent,
+    );
+    expect(headings).toEqual(['Wpływy', 'Wydatki', 'Oszczędności']);
+    expect(screen.getAllByText(budgetTexts.emptyKind)).toHaveLength(3);
+  });
+
+  it('adds a category to its section and clears the field', async () => {
+    const { user } = await renderBudget();
+    await screen.findAllByRole('heading', { level: 3 });
+
+    await addCategory(user, 'expense', 'Wydatek B');
+
+    expect(await within(kindSection('expense')).findByText('Wydatek B')).toBeInTheDocument();
+    expect(within(kindSection('expense')).getByLabelText(budgetTexts.newCategoryLabel)).toHaveValue(
+      '',
+    );
+    expect(within(kindSection('income')).getByText(budgetTexts.emptyKind)).toBeInTheDocument();
+  });
+
+  it('shows field errors for an empty name and for a duplicate', async () => {
+    const { user } = await renderBudget();
+    await screen.findAllByRole('heading', { level: 3 });
+
+    await addCategory(user, 'expense', '');
+    expect(await within(kindSection('expense')).findByText('Podaj nazwę.')).toBeInTheDocument();
+
+    await addCategory(user, 'expense', 'Wydatek B');
+    await within(kindSection('expense')).findByText('Wydatek B');
+    await addCategory(user, 'expense', 'wydatek b');
+    expect(
+      await within(kindSection('expense')).findByText('Taka kategoria już istnieje w tej grupie.'),
+    ).toBeInTheDocument();
+    expect(namesIn('expense')).toEqual(['Wydatek B']);
+  });
+
+  it('renames a category through Zmień nazwę', async () => {
+    const { user } = await renderBudget();
+    await screen.findAllByRole('heading', { level: 3 });
+    await addCategory(user, 'income', 'Wpływ A');
+    await within(kindSection('income')).findByText('Wpływ A');
+
+    await user.click(screen.getByRole('button', { name: budgetActionLabel('rename', 'Wpływ A') }));
+    const input = within(kindSection('income')).getByLabelText(budgetTexts.categoryNameLabel);
+    await user.clear(input);
+    await user.type(input, 'Wpływ Z');
+    await user.click(within(kindSection('income')).getByRole('button', { name: texts.saveButton }));
+
+    expect(await within(kindSection('income')).findByText('Wpływ Z')).toBeInTheDocument();
+    expect(within(kindSection('income')).queryByText('Wpływ A')).not.toBeInTheDocument();
+  });
+
+  it('moves the second category up and disables W górę for the first', async () => {
+    const { user } = await renderBudget();
+    await screen.findAllByRole('heading', { level: 3 });
+    await addCategory(user, 'expense', 'Wydatek B');
+    await within(kindSection('expense')).findByText('Wydatek B');
+    await addCategory(user, 'expense', 'Wydatek C');
+    await within(kindSection('expense')).findByText('Wydatek C');
+
+    expect(
+      screen.getByRole('button', { name: budgetActionLabel('up', 'Wydatek B') }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: budgetActionLabel('down', 'Wydatek C') }),
+    ).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: budgetActionLabel('up', 'Wydatek C') }));
+
+    await screen.findByRole('button', { name: budgetActionLabel('up', 'Wydatek C') });
+    await expect.poll(() => namesIn('expense')).toEqual(['Wydatek C', 'Wydatek B']);
+    expect(
+      screen.getByRole('button', { name: budgetActionLabel('up', 'Wydatek C') }),
+    ).toBeDisabled();
+  });
+
+  it('archives a category, lists it under Zarchiwizowane and restores it', async () => {
+    const { user } = await renderBudget();
+    await screen.findAllByRole('heading', { level: 3 });
+    await addCategory(user, 'savings', 'Oszczędność C');
+    await within(kindSection('savings')).findByText('Oszczędność C');
+
+    await user.click(
+      screen.getByRole('button', { name: budgetActionLabel('archive', 'Oszczędność C') }),
+    );
+    expect(
+      await within(kindSection('savings')).findByText(budgetTexts.emptyKind),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByText(`${budgetTexts.archivedTitle} (1)`));
+    await user.click(
+      screen.getByRole('button', { name: budgetActionLabel('restore', 'Oszczędność C') }),
+    );
+
+    expect(await within(kindSection('savings')).findByText('Oszczędność C')).toBeInTheDocument();
+    expect(screen.queryByText(`${budgetTexts.archivedTitle} (1)`)).not.toBeInTheDocument();
+  });
+
+  it('shows default settings derived from today', async () => {
+    const { user } = await renderBudget();
+    await user.click(screen.getByRole('button', { name: budgetTexts.tabSettings }));
+
+    const year = await screen.findByLabelText(budgetTexts.startYearLabel);
+    expect(year).toHaveValue(new Date().getFullYear());
+    expect(screen.getByLabelText(budgetTexts.shiftEnabledLabel)).not.toBeChecked();
+    const day = screen.getByLabelText(budgetTexts.shiftFromDayLabel);
+    expect(day).toBeDisabled();
+    expect(day).toHaveValue(25);
+    expect(screen.getByLabelText(budgetTexts.savingsRateAllocated)).toBeChecked();
+  });
+
+  it('saves settings and shows them again after remounting', async () => {
+    const { user, dbName, view } = await renderBudget();
+    await user.click(screen.getByRole('button', { name: budgetTexts.tabSettings }));
+
+    const year = await screen.findByLabelText(budgetTexts.startYearLabel);
+    await user.clear(year);
+    await user.type(year, '2025');
+    await user.click(screen.getByLabelText(budgetTexts.shiftEnabledLabel));
+    const day = screen.getByLabelText(budgetTexts.shiftFromDayLabel);
+    await user.clear(day);
+    await user.type(day, '26');
+    await user.click(screen.getByLabelText(budgetTexts.savingsRateNotSpent));
+    await user.click(screen.getByRole('button', { name: texts.saveButton }));
+
+    expect(await screen.findByText(budgetTexts.settingsSaved)).toBeInTheDocument();
+
+    view.unmount();
+    const again = await renderBudget(dbName);
+    await again.user.click(screen.getByRole('button', { name: budgetTexts.tabSettings }));
+
+    expect(await screen.findByLabelText(budgetTexts.startYearLabel)).toHaveValue(2025);
+    expect(screen.getByLabelText(budgetTexts.shiftEnabledLabel)).toBeChecked();
+    expect(screen.getByLabelText(budgetTexts.shiftFromDayLabel)).toHaveValue(26);
+    expect(screen.getByLabelText(budgetTexts.savingsRateNotSpent)).toBeChecked();
+  });
+
+  it('rejects year 1999 with an out-of-range message and saves nothing', async () => {
+    const { user, dbName, view } = await renderBudget();
+    await user.click(screen.getByRole('button', { name: budgetTexts.tabSettings }));
+
+    const year = await screen.findByLabelText(budgetTexts.startYearLabel);
+    await user.clear(year);
+    await user.type(year, '1999');
+    await user.click(screen.getByRole('button', { name: texts.saveButton }));
+
+    expect(await screen.findByText(budgetTexts.errors.outOfRange)).toBeInTheDocument();
+    expect(screen.queryByText(budgetTexts.settingsSaved)).not.toBeInTheDocument();
+
+    view.unmount();
+    const again = await renderBudget(dbName);
+    await again.user.click(screen.getByRole('button', { name: budgetTexts.tabSettings }));
+    expect(await screen.findByLabelText(budgetTexts.startYearLabel)).toHaveValue(
+      new Date().getFullYear(),
+    );
+  });
+});

@@ -3,12 +3,16 @@ import {
   backupFileName,
   compareIsoDate,
   countBackup,
+  defaultBudgetSettings,
   err,
+  isDuplicateCategoryName,
   isIsoDate,
   ok,
   parseBackup,
   serializeBackup,
   validateAssetClass,
+  validateBudgetCategory,
+  validateBudgetSettings,
   validateHolding,
   validateValuation,
   type AppSettings,
@@ -17,6 +21,10 @@ import {
   type BackupCounts,
   type BackupFile,
   type BackupIssue,
+  type BudgetCategory,
+  type BudgetCategoryInput,
+  type BudgetSettings,
+  type BudgetValidationIssue,
   type Holding,
   type HoldingInput,
   type IsoDate,
@@ -29,13 +37,18 @@ import {
   deleteValuation,
   exportAll,
   getAssetClass,
+  getBudgetCategory,
   getHolding,
   getSettings,
   listAssetClasses,
+  listBudgetCategories,
   listHoldings,
   listValuations,
   putAssetClass,
+  putBudgetCategories,
+  putBudgetCategory,
   putHolding,
+  putSettings,
   putValuation,
   replaceAll,
   type CapitalDatabase,
@@ -50,6 +63,7 @@ export interface AppDeps {
 export type ValuationDraft = { date: IsoDate; amountMinor: number };
 
 export type CommandResult<T> = Result<T, ValidationIssue[]>;
+export type BudgetCommandResult<T> = Result<T, BudgetValidationIssue[]>;
 
 export interface ImportPreview {
   file: BackupFile;
@@ -74,6 +88,17 @@ export interface CapitalService {
   deleteValuation(id: string): Promise<void>;
 
   getSettings(): Promise<AppSettings>;
+
+  listBudgetCategories(opts?: { includeArchived?: boolean }): Promise<BudgetCategory[]>;
+  createBudgetCategory(input: BudgetCategoryInput): Promise<BudgetCommandResult<BudgetCategory>>;
+  renameBudgetCategory(id: string, name: string): Promise<BudgetCommandResult<BudgetCategory>>;
+  setBudgetCategoryArchived(
+    id: string,
+    archived: boolean,
+  ): Promise<BudgetCommandResult<BudgetCategory>>;
+  moveBudgetCategory(id: string, direction: 'up' | 'down'): Promise<void>;
+  getBudgetSettings(): Promise<BudgetSettings>;
+  updateBudgetSettings(input: BudgetSettings): Promise<BudgetCommandResult<BudgetSettings>>;
 
   exportBackup(): Promise<{ fileName: string; json: string }>;
   previewImport(text: string): Promise<Result<ImportPreview, BackupIssue[]>>;
@@ -378,6 +403,137 @@ export function createCapitalService(db: CapitalDatabase, deps?: Partial<AppDeps
         throw new NotFoundError('AppSettings record not found');
       }
       return settings;
+    },
+
+    async listBudgetCategories(opts) {
+      return listBudgetCategories(db, opts);
+    },
+
+    async createBudgetCategory(input) {
+      const validation = validateBudgetCategory(input);
+      if (!validation.ok) {
+        return validation;
+      }
+
+      const all = await listBudgetCategories(db, { includeArchived: true });
+      const { kind, name } = validation.value;
+      if (isDuplicateCategoryName(name, kind, all)) {
+        return err([{ field: 'name', code: 'duplicateName' }]);
+      }
+
+      const timestamp = resolvedDeps.now();
+      const record: BudgetCategory = {
+        id: resolvedDeps.newId(),
+        kind,
+        name,
+        order: nextOrder(all.filter((category) => category.kind === kind)),
+        archived: false,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      };
+      await putBudgetCategory(db, record);
+      return ok(record);
+    },
+
+    async renameBudgetCategory(id, name) {
+      const existing = await getBudgetCategory(db, id);
+      if (!existing) {
+        throw new NotFoundError(`BudgetCategory "${id}" not found`);
+      }
+
+      const validation = validateBudgetCategory({ kind: existing.kind, name });
+      if (!validation.ok) {
+        return validation;
+      }
+
+      const all = await listBudgetCategories(db, { includeArchived: true });
+      if (isDuplicateCategoryName(validation.value.name, existing.kind, all, id)) {
+        return err([{ field: 'name', code: 'duplicateName' }]);
+      }
+
+      const updated: BudgetCategory = {
+        ...existing,
+        name: validation.value.name,
+        updatedAt: resolvedDeps.now(),
+      };
+      await putBudgetCategory(db, updated);
+      return ok(updated);
+    },
+
+    async setBudgetCategoryArchived(id, archived) {
+      const existing = await getBudgetCategory(db, id);
+      if (!existing) {
+        throw new NotFoundError(`BudgetCategory "${id}" not found`);
+      }
+
+      if (!archived) {
+        const all = await listBudgetCategories(db, { includeArchived: true });
+        if (isDuplicateCategoryName(existing.name, existing.kind, all, id)) {
+          return err([{ field: 'name', code: 'duplicateName' }]);
+        }
+      }
+
+      const updated: BudgetCategory = {
+        ...existing,
+        archived,
+        updatedAt: resolvedDeps.now(),
+      };
+      await putBudgetCategory(db, updated);
+      return ok(updated);
+    },
+
+    async moveBudgetCategory(id, direction) {
+      const existing = await getBudgetCategory(db, id);
+      if (!existing) {
+        throw new NotFoundError(`BudgetCategory "${id}" not found`);
+      }
+
+      const siblings = (await listBudgetCategories(db)).filter(
+        (category) => category.kind === existing.kind,
+      );
+      const index = siblings.findIndex((category) => category.id === id);
+      const neighborIndex = direction === 'up' ? index - 1 : index + 1;
+      if (index < 0 || neighborIndex < 0 || neighborIndex >= siblings.length) {
+        return;
+      }
+
+      const timestamp = resolvedDeps.now();
+      const orders = new Set(siblings.map((category) => category.order));
+      const normalized =
+        orders.size === siblings.length
+          ? siblings
+          : siblings.map((category, position) => ({ ...category, order: position }));
+
+      const current = normalized[index]!;
+      const neighbor = normalized[neighborIndex]!;
+      const swapped = new Map<string, BudgetCategory>([
+        [current.id, { ...current, order: neighbor.order, updatedAt: timestamp }],
+        [neighbor.id, { ...neighbor, order: current.order, updatedAt: timestamp }],
+      ]);
+      const changed = normalized
+        .map((category) => swapped.get(category.id) ?? category)
+        .filter((category, position) => category !== siblings[position]);
+      await putBudgetCategories(db, changed);
+    },
+
+    async getBudgetSettings() {
+      const settings = await getSettings(db);
+      return settings?.budget ?? defaultBudgetSettings(resolvedDeps.today());
+    },
+
+    async updateBudgetSettings(input) {
+      const settings = await getSettings(db);
+      if (!settings) {
+        throw new NotFoundError('AppSettings record not found');
+      }
+
+      const validation = validateBudgetSettings(input);
+      if (!validation.ok) {
+        return validation;
+      }
+
+      await putSettings(db, { ...settings, budget: validation.value });
+      return ok(validation.value);
     },
 
     async exportBackup() {

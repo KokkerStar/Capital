@@ -1,11 +1,12 @@
 import { useState, type JSX } from 'react';
 import { CapitalProvider, useAppStatus } from '../app';
 import { BackupScreen } from './BackupScreen';
+import { BudgetScreen } from './BudgetScreen';
 import { ClassesScreen } from './ClassesScreen';
 import { DashboardScreen } from './DashboardScreen';
 import { texts } from './texts';
 
-type AppView = 'dashboard' | 'classes' | 'backup';
+type AppView = 'dashboard' | 'classes' | 'budget' | 'backup';
 
 function AppContent(): JSX.Element {
   const status = useAppStatus();
@@ -35,6 +36,14 @@ function AppContent(): JSX.Element {
             onClick={() => setView('classes')}
           >
             {texts.navClasses}
+          </button>
+          <button
+            type="button"
+            className={`nav-btn${view === 'budget' ? ' nav-btn-active' : ''}`}
+            aria-current={view === 'budget' ? 'page' : undefined}
+            onClick={() => setView('budget')}
+          >
+            {texts.navBudget}
           </button>
           <button
             type="button"
@@ -71,6 +80,7 @@ function AppContent(): JSX.Element {
           <ClassesScreen />
         </section>
       ) : null}
+      {status.state === 'ready' && view === 'budget' ? <BudgetScreen /> : null}
       {status.state === 'ready' && view === 'backup' ? <BackupScreen /> : null}
     </main>
   );

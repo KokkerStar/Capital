@@ -702,4 +702,151 @@ describe('capitalService', () => {
       }
     });
   });
+
+  describe('budget categories', () => {
+    it('assigns order per kind: 0, 1 in expense and 0 in income', async () => {
+      const a = await service.createBudgetCategory({ kind: 'expense', name: ' Wydatek A ' });
+      const b = await service.createBudgetCategory({ kind: 'expense', name: 'Wydatek B' });
+      const c = await service.createBudgetCategory({ kind: 'income', name: 'Wpływ A' });
+
+      expect(a.ok && b.ok && c.ok).toBe(true);
+      if (!a.ok || !b.ok || !c.ok) return;
+      expect(a.value).toMatchObject({
+        name: 'Wydatek A',
+        kind: 'expense',
+        order: 0,
+        archived: false,
+      });
+      expect(a.value.createdAt).toBe(a.value.updatedAt);
+      expect(b.value.order).toBe(1);
+      expect(c.value.order).toBe(0);
+    });
+
+    it('rejects a duplicate name in the same kind (other case) and accepts it in another kind', async () => {
+      await service.createBudgetCategory({ kind: 'expense', name: 'Wydatek B' });
+
+      const duplicate = await service.createBudgetCategory({ kind: 'expense', name: 'wydatek b' });
+      expect(duplicate).toEqual({ ok: false, error: [{ field: 'name', code: 'duplicateName' }] });
+      expect(await service.listBudgetCategories({ includeArchived: true })).toHaveLength(1);
+
+      const otherKind = await service.createBudgetCategory({ kind: 'savings', name: 'Wydatek B' });
+      expect(otherKind.ok).toBe(true);
+    });
+
+    it('returns validation errors for an empty name', async () => {
+      const result = await service.createBudgetCategory({ kind: 'income', name: '  ' });
+      expect(result).toEqual({ ok: false, error: [{ field: 'name', code: 'required' }] });
+    });
+
+    it('renames keeping kind and createdAt, bumping updatedAt; unknown id throws NotFoundError', async () => {
+      const created = await service.createBudgetCategory({ kind: 'expense', name: 'Wydatek A' });
+      await service.createBudgetCategory({ kind: 'expense', name: 'Wydatek C' });
+      if (!created.ok) throw new Error('setup');
+
+      const renamed = await service.renameBudgetCategory(created.value.id, ' Wydatek B ');
+      expect(renamed.ok).toBe(true);
+      if (renamed.ok) {
+        expect(renamed.value.name).toBe('Wydatek B');
+        expect(renamed.value.kind).toBe('expense');
+        expect(renamed.value.createdAt).toBe(created.value.createdAt);
+        expect(renamed.value.updatedAt > created.value.updatedAt).toBe(true);
+      }
+
+      const sameName = await service.renameBudgetCategory(created.value.id, 'wydatek b');
+      expect(sameName.ok).toBe(true);
+      const taken = await service.renameBudgetCategory(created.value.id, 'Wydatek C');
+      expect(taken).toEqual({ ok: false, error: [{ field: 'name', code: 'duplicateName' }] });
+
+      await expect(service.renameBudgetCategory('missing', 'X')).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+    });
+
+    it('refuses to restore a category whose name is taken by an active one of the same kind', async () => {
+      const old = await service.createBudgetCategory({ kind: 'expense', name: 'Wydatek B' });
+      if (!old.ok) throw new Error('setup');
+      const archived = await service.setBudgetCategoryArchived(old.value.id, true);
+      expect(archived.ok).toBe(true);
+      await service.createBudgetCategory({ kind: 'expense', name: 'Wydatek B' });
+
+      const restored = await service.setBudgetCategoryArchived(old.value.id, false);
+      expect(restored).toEqual({ ok: false, error: [{ field: 'name', code: 'duplicateName' }] });
+      const all = await service.listBudgetCategories({ includeArchived: true });
+      expect(all.find((c) => c.id === old.value.id)?.archived).toBe(true);
+    });
+
+    it('moves a category by swapping order with its active neighbour; edges and archived are skipped', async () => {
+      const ids: string[] = [];
+      for (const name of ['Wydatek A', 'Wydatek B', 'Wydatek C', 'Wydatek D']) {
+        const r = await service.createBudgetCategory({ kind: 'expense', name });
+        if (!r.ok) throw new Error('setup');
+        ids.push(r.value.id);
+      }
+      await service.setBudgetCategoryArchived(ids[2]!, true);
+      const names = async (): Promise<string[]> =>
+        (await service.listBudgetCategories()).map((c) => c.name);
+
+      expect(await names()).toEqual(['Wydatek A', 'Wydatek B', 'Wydatek D']);
+
+      await service.moveBudgetCategory(ids[1]!, 'up');
+      expect(await names()).toEqual(['Wydatek B', 'Wydatek A', 'Wydatek D']);
+
+      await service.moveBudgetCategory(ids[3]!, 'up');
+      expect(await names()).toEqual(['Wydatek B', 'Wydatek D', 'Wydatek A']);
+
+      await service.moveBudgetCategory(ids[0]!, 'down');
+      await service.moveBudgetCategory(ids[1]!, 'up');
+      expect(await names()).toEqual(['Wydatek B', 'Wydatek D', 'Wydatek A']);
+
+      const archivedC = (await service.listBudgetCategories({ includeArchived: true })).find(
+        (c) => c.id === ids[2],
+      );
+      expect(archivedC?.order).toBe(2);
+    });
+
+    it('normalizes equal orders before swapping', async () => {
+      const a = await service.createBudgetCategory({ kind: 'income', name: 'Wpływ A' });
+      const b = await service.createBudgetCategory({ kind: 'income', name: 'Wpływ B' });
+      if (!a.ok || !b.ok) throw new Error('setup');
+      const { putBudgetCategory } = await import('../storage');
+      await putBudgetCategory(db, { ...b.value, order: 0 });
+
+      await service.moveBudgetCategory(b.value.id, 'up');
+      expect((await service.listBudgetCategories()).map((c) => [c.name, c.order])).toEqual([
+        ['Wpływ B', 0],
+        ['Wpływ A', 1],
+      ]);
+    });
+  });
+
+  describe('budget settings', () => {
+    it('returns defaults from today without saving them', async () => {
+      const futureService = createCapitalService(db, { ...deps, today: () => '2027-03-05' });
+
+      expect(await futureService.getBudgetSettings()).toEqual({
+        budgetStartYear: 2027,
+        lateIncomeShift: { enabled: false, fromDay: 25 },
+        savingsRateMode: 'allocated',
+      });
+      expect((await service.getSettings()).budget).toBeUndefined();
+    });
+
+    it('saves valid settings and rejects fromDay 0 without saving', async () => {
+      const input = {
+        budgetStartYear: 2025,
+        lateIncomeShift: { enabled: true, fromDay: 26 },
+        savingsRateMode: 'notSpent' as const,
+      };
+      expect(await service.updateBudgetSettings(input)).toEqual({ ok: true, value: input });
+      expect(await service.getBudgetSettings()).toEqual(input);
+
+      const invalid = await service.updateBudgetSettings({
+        ...input,
+        lateIncomeShift: { enabled: true, fromDay: 0 },
+      });
+      expect(invalid).toEqual({ ok: false, error: [{ field: 'fromDay', code: 'outOfRange' }] });
+      expect(await service.getBudgetSettings()).toEqual(input);
+      expect((await service.getSettings()).baseCurrency).toBe('PLN');
+    });
+  });
 });

@@ -191,6 +191,16 @@ export async function putBudgetCategory(
   await db.put('budgetCategories', record);
 }
 
+/** Zapis wielu kategorii w jednej transakcji (zamiana kolejności, D17). */
+export async function putBudgetCategories(
+  db: CapitalDatabase,
+  records: readonly BudgetCategory[],
+): Promise<void> {
+  records.forEach(assertNonEmptyId);
+  const tx = db.transaction('budgetCategories', 'readwrite');
+  await Promise.all([...records.map((record) => tx.store.put(record)), tx.done]);
+}
+
 /** Wpisy planu posortowane po miesiącu, potem `categoryId`. Zakres miesięcy włącznie. */
 export async function listPlanEntries(
   db: CapitalDatabase,

@@ -15,6 +15,8 @@ import {
   CapitalProvider,
   useAppStatus,
   useAssetClasses,
+  useBudgetCategories,
+  useBudgetSettings,
   useCapitalService,
   useHoldings,
   usePortfolioSnapshot,
@@ -741,5 +743,59 @@ describe('CapitalProvider', () => {
     expect(afterSwitch[afterSwitch.length - 1]?.holdings?.map((h) => h.name)).toEqual([
       'Pozycja B',
     ]);
+  });
+
+  it('re-renders useBudgetCategories and useBudgetSettings after budget commands', async () => {
+    const dbName = nextDbName();
+    let capturedService: CapitalService | undefined;
+
+    function BudgetProbe(): JSX.Element {
+      const categories = useBudgetCategories();
+      const settings = useBudgetSettings();
+      return (
+        <div>
+          <span data-testid="budget-categories">
+            {categories === undefined ? 'loading' : categories.map((c) => c.name).join(',')}
+          </span>
+          <span data-testid="budget-mode">{settings?.savingsRateMode ?? 'loading'}</span>
+        </div>
+      );
+    }
+
+    render(
+      <CapitalProvider dbName={dbName}>
+        <Probe
+          onService={(service) => {
+            capturedService = service;
+          }}
+        />
+        <BudgetProbe />
+      </CapitalProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('budget-categories')).toHaveTextContent('');
+      expect(screen.getByTestId('budget-categories')).not.toHaveTextContent('loading');
+      expect(screen.getByTestId('budget-mode')).toHaveTextContent('allocated');
+    });
+
+    await act(async () => {
+      const created = await capturedService!.createBudgetCategory({
+        kind: 'expense',
+        name: 'Wydatek B',
+      });
+      expect(created.ok).toBe(true);
+      const settings = await capturedService!.getBudgetSettings();
+      const saved = await capturedService!.updateBudgetSettings({
+        ...settings,
+        savingsRateMode: 'notSpent',
+      });
+      expect(saved.ok).toBe(true);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('budget-categories')).toHaveTextContent('Wydatek B');
+      expect(screen.getByTestId('budget-mode')).toHaveTextContent('notSpent');
+    });
   });
 });

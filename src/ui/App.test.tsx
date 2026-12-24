@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from './App';
@@ -36,6 +36,11 @@ describe('App', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: texts.dashboardTitle }),
     ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('navigation'))
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual([texts.navDashboard, texts.navClasses, texts.navBudget, texts.navBackup]);
 
     await user.click(screen.getByRole('button', { name: texts.navClasses }));
     expect(await screen.findByRole('heading', { name: 'Akcje' })).toBeInTheDocument();

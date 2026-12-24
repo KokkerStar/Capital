@@ -13,7 +13,7 @@ import type {
 } from './types';
 
 export type BudgetValidationCode =
-  ValidationCode | 'kindMismatch' | 'mustBePositive' | 'outOfRange';
+  ValidationCode | 'kindMismatch' | 'mustBePositive' | 'outOfRange' | 'duplicateName';
 
 export interface BudgetValidationIssue {
   field: string;
@@ -197,4 +197,28 @@ export function validateBudgetSettings(
     },
     savingsRateMode: input.savingsRateMode,
   });
+}
+
+function normalizeCategoryName(name: string): string {
+  return name.trim().toLocaleLowerCase('pl-PL');
+}
+
+/**
+ * true, gdy wśród `existing` (ten sam rodzaj, niearchiwalne, inne id niż `excludeId`) jest nazwa
+ * równa `name` po trim, bez rozróżniania wielkości liter (D17).
+ */
+export function isDuplicateCategoryName(
+  name: string,
+  kind: BudgetKind,
+  existing: readonly Pick<BudgetCategory, 'id' | 'kind' | 'name' | 'archived'>[],
+  excludeId?: string,
+): boolean {
+  const target = normalizeCategoryName(name);
+  return existing.some(
+    (category) =>
+      category.kind === kind &&
+      !category.archived &&
+      category.id !== excludeId &&
+      normalizeCategoryName(category.name) === target,
+  );
 }

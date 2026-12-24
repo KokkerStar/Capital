@@ -3,6 +3,8 @@ export {
   CapitalProvider,
   useAppStatus,
   useAssetClasses,
+  useBudgetCategories,
+  useBudgetSettings,
   useCapitalService,
   useHoldings,
   usePortfolioSnapshot,
@@ -14,6 +16,7 @@ export {
 export {
   NotFoundError,
   type AppDeps,
+  type BudgetCommandResult,
   type CapitalService,
   type CommandResult,
   type ImportPreview,

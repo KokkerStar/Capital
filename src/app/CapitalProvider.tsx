@@ -10,6 +10,8 @@ import {
 import {
   buildPortfolioSnapshot,
   type AssetClass,
+  type BudgetCategory,
+  type BudgetSettings,
   type Holding,
   type IsoDate,
   type PortfolioSnapshot,
@@ -193,6 +195,40 @@ export function CapitalProvider({
       async deleteValuation(id) {
         await rawService.deleteValuation(id);
         bump();
+      },
+      listBudgetCategories: (opts) => rawService.listBudgetCategories(opts),
+      getBudgetSettings: () => rawService.getBudgetSettings(),
+      async createBudgetCategory(input) {
+        const result = await rawService.createBudgetCategory(input);
+        if (result.ok) {
+          bump();
+        }
+        return result;
+      },
+      async renameBudgetCategory(id, name) {
+        const result = await rawService.renameBudgetCategory(id, name);
+        if (result.ok) {
+          bump();
+        }
+        return result;
+      },
+      async setBudgetCategoryArchived(id, archived) {
+        const result = await rawService.setBudgetCategoryArchived(id, archived);
+        if (result.ok) {
+          bump();
+        }
+        return result;
+      },
+      async moveBudgetCategory(id, direction) {
+        await rawService.moveBudgetCategory(id, direction);
+        bump();
+      },
+      async updateBudgetSettings(input) {
+        const result = await rawService.updateBudgetSettings(input);
+        if (result.ok) {
+          bump();
+        }
+        return result;
       },
       exportBackup: () => rawService.exportBackup(),
       previewImport: (text) => rawService.previewImport(text),
@@ -409,4 +445,80 @@ export function usePortfolioSnapshot(): SnapshotState {
     return { state: 'loading' };
   }
   return state.result;
+}
+
+interface BudgetCategoriesQueryState {
+  service: CapitalService;
+  includeArchived: boolean;
+  items: BudgetCategory[];
+}
+
+export function useBudgetCategories(opts?: {
+  includeArchived?: boolean;
+}): BudgetCategory[] | undefined {
+  const { service, version } = useCapitalContext();
+  const includeArchived = opts?.includeArchived ?? false;
+  const [state, setState] = useState<BudgetCategoriesQueryState | undefined>(undefined);
+
+  useEffect(() => {
+    if (!service) {
+      return;
+    }
+    setState((prev) =>
+      prev && prev.service === service && prev.includeArchived === includeArchived
+        ? prev
+        : undefined,
+    );
+    let cancelled = false;
+    service
+      .listBudgetCategories({ includeArchived })
+      .then((result) => {
+        if (!cancelled) {
+          setState({ service, includeArchived, items: result });
+        }
+      })
+      .catch(() => {
+        // Błąd po unieważnieniu efektu (np. zamknięta baza przy odmontowaniu).
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [service, version, includeArchived]);
+
+  return service && state && state.service === service && state.includeArchived === includeArchived
+    ? state.items
+    : undefined;
+}
+
+interface BudgetSettingsQueryState {
+  service: CapitalService;
+  value: BudgetSettings;
+}
+
+export function useBudgetSettings(): BudgetSettings | undefined {
+  const { service, version } = useCapitalContext();
+  const [state, setState] = useState<BudgetSettingsQueryState | undefined>(undefined);
+
+  useEffect(() => {
+    if (!service) {
+      return;
+    }
+    setState((prev) => (prev && prev.service === service ? prev : undefined));
+    let cancelled = false;
+    service
+      .getBudgetSettings()
+      .then((value) => {
+        if (!cancelled) {
+          setState({ service, value });
+        }
+      })
+      .catch(() => {
+        // Błąd po unieważnieniu efektu (np. zamknięta baza przy odmontowaniu).
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [service, version]);
+
+  return service && state && state.service === service ? state.value : undefined;
 }
