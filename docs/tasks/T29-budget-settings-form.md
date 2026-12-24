@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · zlecone przez Człowieka 2026-12-24, czeka na akceptację. Nie wdrażać przed `approved`.
+`approved` · zaakceptowane przez Człowieka 2026-12-24. Mała zmiana, bez osobnego planu.
 
 ## Cel
 

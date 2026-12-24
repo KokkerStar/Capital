@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · zlecone przez Człowieka 2026-12-24, czeka na akceptację. Nie wdrażać przed `approved`. Po akceptacji Architekt dopisuje `T30-budget-dashboard-capital.plan.md`.
+`approved` · zaakceptowane przez Człowieka 2026-12-24 · plan: [`T30-budget-dashboard-capital.plan.md`](T30-budget-dashboard-capital.plan.md).
 
 ## Cel
 
@@ -74,13 +74,13 @@ Z `BudgetDashboard` znika `charts`, a z modułu `DashboardSlice`, `SLICE_COLORS`
 
 ## Kroki
 
-Każdy krok: czerwony test → kod → zielony test → commit.
+Szczegóły i kolejność: [plan](T30-budget-dashboard-capital.plan.md). Skrót:
 
-1. `toPlanMinor` i usunięcie `charts` w `budgetDashboardData.ts`.
-2. Parametr `size` w `AllocationChart`; główny Pulpit bez zmian wymiarów.
-3. `BudgetCapitalCard` ze wszystkimi stanami i przejściem do „Klasy i pozycje”.
-4. Nowy układ podsumowania i tabel w `BudgetDashboardSection`.
-5. Usunięcie `BudgetDonutChart`, nieużywanych tekstów, reguł CSS i zmiennych `--chart-N`.
+1. Parametr `size` w `AllocationChart` i `BudgetCapitalCard` ze wszystkimi stanami.
+2. `toPlanMinor` w `budgetDashboardData.ts`.
+3. Tabele w trzech kolumnach.
+4. Podsumowanie z saldem.
+5. Usunięcie wykresów transakcji wraz z nieużywanym kodem, tekstami i CSS.
 6. Pomiary Playwright i zrzuty.
 
 ## Pliki
