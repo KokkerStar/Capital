@@ -76,7 +76,12 @@ describe('BudgetScreen (via App)', () => {
         .getAllByRole('button', { pressed: undefined })
         .filter((b) => b.hasAttribute('aria-pressed'))
         .map((b) => b.textContent),
-    ).toEqual([budgetTexts.tabCategories, budgetTexts.tabPlan, budgetTexts.tabSettings]);
+    ).toEqual([
+      budgetTexts.tabCategories,
+      budgetTexts.tabPlan,
+      budgetTexts.tabTransactions,
+      budgetTexts.tabSettings,
+    ]);
     const headings = (await screen.findAllByRole('heading', { level: 3 })).map(
       (h) => h.textContent,
     );
