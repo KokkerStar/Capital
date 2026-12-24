@@ -1,0 +1,86 @@
+import {
+  guessColumnMapping,
+  type BudgetCategory,
+  type CategoryResolution,
+  type ImportCategoryKey,
+  type RawCell,
+  type RawSheet,
+  type RawWorkbook,
+} from '../domain';
+import { importTexts } from './texts';
+
+export const MAX_HEADER_ROW = 20;
+
+export interface ColumnOption {
+  value: number;
+  label: string;
+}
+
+export interface ResolutionOption {
+  value: string;
+  label: string;
+  resolution: CategoryResolution;
+}
+
+/** Litera kolumny jak w Excelu: 0 → A, 26 → AA. */
+export function columnLetter(index: number): string {
+  let name = '';
+  let n = index + 1;
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    name = String.fromCharCode(65 + rem) + name;
+    n = Math.floor((n - 1) / 26);
+  }
+  return name;
+}
+
+function cellLabel(cell: RawCell | undefined): string {
+  if (cell === null || cell === undefined) return '';
+  return String(cell).trim();
+}
+
+/** Opcje kolumn: „A: Date”; pusta komórka nagłówka → sama litera. */
+export function columnOptions(sheet: RawSheet, headerRow: number): ColumnOption[] {
+  const width = sheet.rows.reduce((max, row) => Math.max(max, row.length), 0);
+  const header = sheet.rows[headerRow] ?? [];
+  return Array.from({ length: width }, (_, col) => {
+    const text = cellLabel(header[col]);
+    return { value: col, label: text === '' ? columnLetter(col) : `${columnLetter(col)}: ${text}` };
+  });
+}
+
+/** Utwórz / pomiń / aktywne kategorie tego samego rodzaju (alfabetycznie). */
+export function resolutionOptions(
+  key: ImportCategoryKey,
+  categories: readonly BudgetCategory[],
+): ResolutionOption[] {
+  const existing = categories
+    .filter((c) => !c.archived && c.kind === key.kind)
+    .sort((a, b) => a.name.localeCompare(b.name, 'pl'))
+    .map<ResolutionOption>((c) => ({
+      value: `existing:${c.id}`,
+      label: c.name,
+      resolution: { action: 'existing', categoryId: c.id },
+    }));
+  return [
+    { value: 'create', label: importTexts.createOption, resolution: { action: 'create' } },
+    { value: 'skip', label: importTexts.skipOption, resolution: { action: 'skip' } },
+    ...existing,
+  ];
+}
+
+export function resolutionValue(resolution: CategoryResolution): string {
+  return resolution.action === 'existing' ? `existing:${resolution.categoryId}` : resolution.action;
+}
+
+/** Pierwszy arkusz z rozpoznanym nagłówkiem, inaczej pierwszy. */
+export function defaultSheetIndex(workbook: RawWorkbook): number {
+  const index = workbook.sheets.findIndex((sheet) => guessColumnMapping(sheet) !== null);
+  return index === -1 ? 0 : index;
+}
+
+/** Indeksy (od 0) wierszy, które mogą być nagłówkiem: pierwsze 20. */
+export function headerRowOptions(sheet: RawSheet): number[] {
+  const count = Math.max(1, Math.min(sheet.rows.length, MAX_HEADER_ROW));
+  return Array.from({ length: count }, (_, i) => i);
+}

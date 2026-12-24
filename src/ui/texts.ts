@@ -5,6 +5,9 @@ import {
   type AmountParseError,
   type BackupCounts,
   type BackupIssue,
+  type ImportField,
+  type ImportIssueCode,
+  type ImportParseError,
   type ValidationCode,
 } from '../domain';
 
@@ -444,4 +447,122 @@ export function contributionsText(formattedAmount: string): string {
 
 export function daysText(elapsed: number, total: number): string {
   return `${elapsed} z ${total}`;
+}
+
+const ROW_FORMS = { one: 'wiersz', few: 'wiersze', many: 'wierszy' } as const;
+
+export const importTexts = {
+  tab: 'Import',
+  title: 'Import transakcji z Excela lub CSV',
+  intro:
+    'Plik zostaje w tej przeglądarce. Przed zapisem aplikacja pobierze kopię zapasową, a każdy import da się cofnąć.',
+  fileLabel: 'Plik .xlsx lub .csv',
+  reading: 'Odczytywanie pliku…',
+  sheetLabel: 'Arkusz',
+  columnsTitle: 'Kolumny',
+  headerRowLabel: 'Wiersz nagłówka',
+  fieldLabels: {
+    date: 'Data',
+    kind: 'Rodzaj',
+    category: 'Kategoria',
+    amount: 'Kwota',
+    details: 'Opis (opcjonalnie)',
+  } as Record<ImportField, string>,
+  issueFieldLabels: {
+    date: 'Data',
+    kind: 'Rodzaj',
+    category: 'Kategoria',
+    amount: 'Kwota',
+    details: 'Opis',
+  } as Record<ImportField, string>,
+  noColumn: '— brak —',
+  mappingIncomplete: 'Wskaż kolumny daty, rodzaju, kategorii i kwoty, każdą w innej kolumnie.',
+  categoriesTitle: 'Kategorie',
+  categoryKindHeader: 'Rodzaj',
+  categoryNameHeader: 'Nazwa w pliku',
+  categoryRowsHeader: 'Wiersze',
+  categoryActionHeader: 'Co zrobić',
+  createOption: 'Utwórz nową',
+  skipOption: 'Pomiń wiersze',
+  noCategories: 'Brak kategorii z poprawnym rodzajem.',
+  reportTitle: 'Raport',
+  countDataRows: 'Wiersze z danymi',
+  countValid: 'Poprawne',
+  countInvalid: 'Z błędami',
+  countSkipped: 'Pominięte',
+  countDuplicates: 'Duplikaty',
+  issuesTitle: 'Błędy w pliku',
+  absoluteLabel: 'Zamień kwoty ujemne na dodatnie',
+  staleCategories:
+    'Kategorie zmieniły się od podglądu. Sprawdź dopasowanie kategorii i spróbuj ponownie.',
+  commitError: 'Nie udało się zapisać importu. Dane nie zostały zmienione.',
+  batchesTitle: 'Wykonane importy',
+  batchesEmpty: 'Nie ma jeszcze żadnych importów.',
+  undoButton: 'Cofnij import',
+  undoConfirmButton: 'Tak, cofnij',
+  undoCancelButton: 'Anuluj',
+  undoNotFound: 'Tego importu już nie ma.',
+  parseErrors: {
+    unsupportedType: 'Wybierz plik .xlsx albo .csv.',
+    tooLarge: 'Plik jest większy niż 10 MB.',
+    unreadable: 'Nie udało się odczytać pliku. Sprawdź, czy nie jest uszkodzony.',
+    empty: 'Plik nie zawiera danych.',
+  } as Record<ImportParseError, string>,
+  issueCodes: {
+    required: 'brak wartości',
+    invalidDate: 'nieprawidłowa data',
+    invalidKind: 'nieznany rodzaj (wpływ, wydatek albo oszczędność)',
+    invalidAmount: 'nieprawidłowa kwota',
+    mustBePositive: 'musi być większa od zera',
+    tooLong: 'za długi tekst',
+  } as Record<ImportIssueCode, string>,
+};
+
+export function importIssueText(row: number, field: ImportField, code: ImportIssueCode): string {
+  return `Wiersz ${row}: ${importTexts.issueFieldLabels[field]}: ${importTexts.issueCodes[code]}`;
+}
+
+export function importMoreIssuesText(count: number): string {
+  return `…i jeszcze ${pluralPl(count, PROBLEM_FORMS)}`;
+}
+
+export function importSkipDuplicatesLabel(count: number): string {
+  return `Pomiń duplikaty istniejących transakcji (${count})`;
+}
+
+export function importCommitButton(count: number): string {
+  return `Importuj ${pluralPl(count, TRANSACTION_FORMS)}`;
+}
+
+export function importInvalidNote(count: number): string {
+  return `${pluralPl(count, ROW_FORMS)} z błędami zostanie pominiętych.`;
+}
+
+export function importSuccessText(
+  transactions: number,
+  categories: number,
+  backup: string,
+): string {
+  return `Zaimportowano: ${pluralPl(transactions, TRANSACTION_FORMS)}, nowe kategorie: ${categories}. Kopia zapasowa: ${backup}.`;
+}
+
+export function importBatchSummary(transactions: number, categories: number): string {
+  return `${pluralPl(transactions, TRANSACTION_FORMS)}, nowe kategorie: ${categories}`;
+}
+
+export function importBatchBackupText(backupRef: string): string {
+  return `Kopia przed importem: ${backupRef}`;
+}
+
+export function importUndoConfirmText(transactions: number): string {
+  return `Usunie ${pluralPl(transactions, TRANSACTION_FORMS)} z tej paczki, także te zmienione później ręcznie. Kategorie używane poza paczką zostaną.`;
+}
+
+export function importUndoneText(transactions: number, categories: number, kept: number): string {
+  const keptText = kept > 0 ? ` Zostawiono kategorie używane poza paczką: ${kept}.` : '';
+  return `Cofnięto import: usunięto ${pluralPl(transactions, TRANSACTION_FORMS)} i kategorie: ${categories}.${keptText}`;
+}
+
+export function importUndoLabel(fileName: string, formattedDate: string): string {
+  return `Cofnij import ${fileName} z ${formattedDate}`;
 }
