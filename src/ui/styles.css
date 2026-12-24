@@ -940,6 +940,10 @@ input[type='checkbox']:focus-visible {
   gap: 1rem;
 }
 
+.budget-kind {
+  padding: 1rem 1.25rem;
+}
+
 .budget-kind h3 {
   margin: 0 0 0.5rem;
 }
@@ -971,8 +975,9 @@ input[type='checkbox']:focus-visible {
 }
 
 .budget-category-item .action-group {
-  display: flex;
   flex-wrap: wrap;
+  flex-shrink: 1;
+  min-width: 0;
   gap: 0.25rem;
 }
 
