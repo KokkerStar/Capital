@@ -75,7 +75,7 @@ describe('BudgetScreen (via App)', () => {
       'true',
     );
     expect(
-      screen
+      within(await screen.findByRole('group', { name: budgetTexts.tabsLabel }))
         .getAllByRole('button', { pressed: undefined })
         .filter((b) => b.hasAttribute('aria-pressed'))
         .map((b) => b.textContent),
@@ -101,7 +101,7 @@ describe('BudgetScreen (via App)', () => {
       'false',
     );
     expect(
-      screen
+      within(await screen.findByRole('group', { name: budgetTexts.tabsLabel }))
         .getAllByRole('button', { pressed: undefined })
         .filter((b) => b.hasAttribute('aria-pressed'))
         .map((b) => b.textContent),

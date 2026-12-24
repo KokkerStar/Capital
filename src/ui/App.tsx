@@ -4,6 +4,7 @@ import { BackupScreen } from './BackupScreen';
 import { BudgetScreen } from './BudgetScreen';
 import { ClassesScreen } from './ClassesScreen';
 import { DashboardScreen } from './DashboardScreen';
+import { ThemeToggle } from './ThemeToggle';
 import { texts } from './texts';
 
 type AppView = 'dashboard' | 'classes' | 'budget' | 'backup';
@@ -17,44 +18,48 @@ function AppContent(): JSX.Element {
   return (
     <main className="app">
       <header className="app-header">
-        <h1>{texts.appTitle}</h1>
+        <div className="app-brand">
+          <img className="app-logo" src={`${import.meta.env.BASE_URL}logo.svg`} alt="" />
+          <h1>{texts.appTitle}</h1>
+        </div>
+        <ThemeToggle />
+        {!isOutdated ? (
+          <nav className="app-nav" aria-label={texts.navLabel}>
+            <button
+              type="button"
+              className={`nav-btn${view === 'dashboard' ? ' nav-btn-active' : ''}`}
+              aria-current={view === 'dashboard' ? 'page' : undefined}
+              onClick={() => setView('dashboard')}
+            >
+              {texts.navDashboard}
+            </button>
+            <button
+              type="button"
+              className={`nav-btn${view === 'classes' ? ' nav-btn-active' : ''}`}
+              aria-current={view === 'classes' ? 'page' : undefined}
+              onClick={() => setView('classes')}
+            >
+              {texts.navClasses}
+            </button>
+            <button
+              type="button"
+              className={`nav-btn${view === 'budget' ? ' nav-btn-active' : ''}`}
+              aria-current={view === 'budget' ? 'page' : undefined}
+              onClick={() => setView('budget')}
+            >
+              {texts.navBudget}
+            </button>
+            <button
+              type="button"
+              className={`nav-btn${view === 'backup' ? ' nav-btn-active' : ''}`}
+              aria-current={view === 'backup' ? 'page' : undefined}
+              onClick={() => setView('backup')}
+            >
+              {texts.navBackup}
+            </button>
+          </nav>
+        ) : null}
       </header>
-      {!isOutdated ? (
-        <nav className="app-nav" aria-label={texts.navLabel}>
-          <button
-            type="button"
-            className={`nav-btn${view === 'dashboard' ? ' nav-btn-active' : ''}`}
-            aria-current={view === 'dashboard' ? 'page' : undefined}
-            onClick={() => setView('dashboard')}
-          >
-            {texts.navDashboard}
-          </button>
-          <button
-            type="button"
-            className={`nav-btn${view === 'classes' ? ' nav-btn-active' : ''}`}
-            aria-current={view === 'classes' ? 'page' : undefined}
-            onClick={() => setView('classes')}
-          >
-            {texts.navClasses}
-          </button>
-          <button
-            type="button"
-            className={`nav-btn${view === 'budget' ? ' nav-btn-active' : ''}`}
-            aria-current={view === 'budget' ? 'page' : undefined}
-            onClick={() => setView('budget')}
-          >
-            {texts.navBudget}
-          </button>
-          <button
-            type="button"
-            className={`nav-btn${view === 'backup' ? ' nav-btn-active' : ''}`}
-            aria-current={view === 'backup' ? 'page' : undefined}
-            onClick={() => setView('backup')}
-          >
-            {texts.navBackup}
-          </button>
-        </nav>
-      ) : null}
       {status.state === 'loading' ? (
         <p className="status-message" role="status">
           {texts.loading}

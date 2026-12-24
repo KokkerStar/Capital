@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import { Cell, Pie, PieChart } from 'recharts';
-import type { DashboardSlice } from './budgetDashboardData';
+import { sliceFill, type DashboardSlice } from './budgetDashboardData';
 
 const CHART_SIZE = 160;
 
@@ -22,7 +22,7 @@ export function BudgetDonutChart({ slices }: { slices: readonly DashboardSlice[]
           isAnimationActive={false}
         >
           {slices.map((slice) => (
-            <Cell key={slice.id} fill={slice.color} />
+            <Cell key={slice.id} fill={sliceFill(slice.color)} />
           ))}
         </Pie>
       </PieChart>

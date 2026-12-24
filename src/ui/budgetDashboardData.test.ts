@@ -7,7 +7,7 @@ import {
   type BudgetSettings,
   type Transaction,
 } from '../domain';
-import { buildBudgetDashboard, OTHER_COLOR, SLICE_COLORS } from './budgetDashboardData';
+import { buildBudgetDashboard, OTHER_COLOR, SLICE_COLORS, sliceFill } from './budgetDashboardData';
 
 const TS = '2026-01-01T00:00:00.000Z';
 const SETTINGS: BudgetSettings = {
@@ -180,5 +180,17 @@ describe('buildBudgetDashboard', () => {
     const names = view.sections[1]!.rows.map((r) => [r.name, r.archived]);
     expect(names).toContainEqual(['Wydatek Z', true]);
     expect(names.map(([n]) => n)).not.toContain('Wydatek Y');
+  });
+});
+
+describe('sliceFill', () => {
+  it('maps palette slots to theme variables with the light color as fallback', () => {
+    expect(sliceFill(SLICE_COLORS[0]!)).toBe(`var(--chart-1, ${SLICE_COLORS[0]})`);
+    expect(sliceFill(SLICE_COLORS[4]!)).toBe(`var(--chart-5, ${SLICE_COLORS[4]})`);
+  });
+
+  it('keeps other colors unchanged', () => {
+    expect(sliceFill(OTHER_COLOR)).toBe(OTHER_COLOR);
+    expect(sliceFill('#123456')).toBe('#123456');
   });
 });

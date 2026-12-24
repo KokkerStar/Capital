@@ -30,3 +30,13 @@ export {
 } from './capitalService';
 export { getPersistenceState, requestPersistence, type PersistenceState } from './persistence';
 export { parseImportFile } from './import/parseImportFile';
+export {
+  THEME_COLORS,
+  THEME_STORAGE_KEY,
+  applyTheme,
+  readStoredTheme,
+  resolveInitialTheme,
+  storeTheme,
+  useTheme,
+  type Theme,
+} from './theme';

@@ -1,6 +1,6 @@
 import type { VitePWAOptions } from 'vite-plugin-pwa';
 
-const THEME_COLOR = '#0f172a';
+const THEME_COLOR = '#f5f5f7';
 const BASE_PATH = '/Capital/';
 
 export const pwaOptions: Partial<VitePWAOptions> = {
