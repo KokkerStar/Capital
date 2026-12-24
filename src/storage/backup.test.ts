@@ -131,6 +131,30 @@ describe('storage backup (exportAll / replaceAll)', () => {
     expect(exported.settings.budget).toEqual(data.settings.budget);
   });
 
+  it('round-trips all 8 stores, including import batches, through replaceAll → exportAll', async () => {
+    const db = await setupDb();
+    const data = makeSyntheticBackupData();
+    await replaceAll(db, data);
+
+    const exported = await exportAll(db);
+    const byId = <T extends { id: string }>(items: T[]) =>
+      [...items].sort((a, b) => a.id.localeCompare(b.id));
+
+    expect(exported.settings).toEqual(data.settings);
+    for (const key of [
+      'assetClasses',
+      'holdings',
+      'valuations',
+      'budgetCategories',
+      'budgetPlanEntries',
+      'transactions',
+      'importBatches',
+    ] as const) {
+      expect(byId<{ id: string }>(exported[key])).toEqual(byId<{ id: string }>(data[key]));
+    }
+    expect(exported.importBatches).toHaveLength(1);
+  });
+
   it('replaceAll replaces all existing data and removes old records', async () => {
     const db = await setupDb();
     await ensureSeeded(db, {

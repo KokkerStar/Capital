@@ -35,3 +35,10 @@ export {
 } from './repositories';
 export { ensureSeeded, type SeedDeps } from './seed';
 export { exportAll, replaceAll } from './backup';
+export {
+  commitImportBatch,
+  deleteImportBatch,
+  listImportBatches,
+  type ImportBatchDeletion,
+  type ImportBatchWrite,
+} from './importBatches';

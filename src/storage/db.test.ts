@@ -24,17 +24,18 @@ describe('storage/db', () => {
     }
   });
 
-  it('opens a fresh database at schema v2 with all 7 object stores', async () => {
+  it('opens a fresh database at schema v3 with all 8 object stores', async () => {
     const handle = await openTestDb();
     openHandles.push(handle);
 
     expect(DB_NAME).toBe('capital');
-    expect(handle.db.version).toBe(2);
+    expect(handle.db.version).toBe(3);
     expect(Array.from(handle.db.objectStoreNames).sort()).toEqual([
       'assetClasses',
       'budgetCategories',
       'budgetPlanEntries',
       'holdings',
+      'importBatches',
       'settings',
       'transactions',
       'valuations',
@@ -54,7 +55,7 @@ describe('storage/db', () => {
     const transactions = tx.objectStore('transactions');
 
     expect(categories.keyPath).toBe('id');
-    expect(Array.from(categories.indexNames)).toEqual(['by-kind']);
+    expect(Array.from(categories.indexNames).sort()).toEqual(['by-importBatch', 'by-kind']);
 
     expect(planEntries.keyPath).toBe('id');
     expect(Array.from(planEntries.indexNames).sort()).toEqual(['by-category-month', 'by-month']);
@@ -63,7 +64,11 @@ describe('storage/db', () => {
     expect(pairIndex.unique).toBe(true);
 
     expect(transactions.keyPath).toBe('id');
-    expect(Array.from(transactions.indexNames).sort()).toEqual(['by-category', 'by-date']);
+    expect(Array.from(transactions.indexNames).sort()).toEqual([
+      'by-category',
+      'by-date',
+      'by-importBatch',
+    ]);
 
     await tx.done;
   });

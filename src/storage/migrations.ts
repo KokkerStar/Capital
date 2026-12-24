@@ -45,7 +45,25 @@ const migrateToV2: Migration = (db, tx) => {
   });
 };
 
-export const MIGRATIONS: readonly Migration[] = [migrateToV1, migrateToV2];
+/**
+ * v2 → v3 (T20, D23): store paczek importu i indeksy `by-importBatch` do cofania paczki.
+ * Dane v2 zostają nietknięte; rekord ustawień (jeśli istnieje) dostaje `schemaVersion: 3`.
+ */
+const migrateToV3: Migration = (db, tx) => {
+  db.createObjectStore('importBatches', { keyPath: 'id' });
+  tx.objectStore('transactions').createIndex('by-importBatch', 'importBatchId');
+  tx.objectStore('budgetCategories').createIndex('by-importBatch', 'importBatchId');
+
+  const settingsStore = tx.objectStore('settings');
+  void settingsStore.get('app').then((settings) => {
+    if (settings !== undefined) {
+      return settingsStore.put({ ...settings, schemaVersion: 3 });
+    }
+    return undefined;
+  });
+};
+
+export const MIGRATIONS: readonly Migration[] = [migrateToV1, migrateToV2, migrateToV3];
 
 export function runMigrations(
   db: IDBPDatabase<CapitalDB>,

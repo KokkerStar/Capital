@@ -1,6 +1,6 @@
 import { BASE_CURRENCY, DEFAULT_LOCALE, type BackupData } from '../index';
 
-/** Dane v2 z budżetem i `settings.budget`. */
+/** Dane v3 z budżetem, `settings.budget` i jedną paczką importu. */
 export function makeSyntheticBackupData(): BackupData {
   return {
     ...makeSyntheticCapitalData(),
@@ -8,7 +8,7 @@ export function makeSyntheticBackupData(): BackupData {
       id: 'app',
       baseCurrency: BASE_CURRENCY,
       locale: DEFAULT_LOCALE,
-      schemaVersion: 2,
+      schemaVersion: 3,
       budget: {
         budgetStartYear: 2026,
         lateIncomeShift: { enabled: true, fromDay: 25 },
@@ -90,17 +90,29 @@ export function makeSyntheticBackupData(): BackupData {
         updatedAt: '2026-01-31T08:00:00.000Z',
       },
     ],
+    importBatches: [
+      {
+        id: 'batch-2026-01',
+        source: 'csv',
+        fileName: 'eksport.csv',
+        importedAt: '2026-01-31T08:00:00.000Z',
+        counts: { transactions: 1, categories: 0 },
+        backupRef: 'capital-backup-2026-01-31.json',
+        createdAt: '2026-01-31T08:00:00.000Z',
+        updatedAt: '2026-01-31T08:00:00.000Z',
+      },
+    ],
   };
 }
 
-/** Dane v2 bez budżetu (puste tablice budżetu, bez `settings.budget`). */
+/** Dane v3 bez budżetu i paczek (puste tablice, bez `settings.budget`). */
 export function makeSyntheticCapitalData(): BackupData {
   return {
     settings: {
       id: 'app',
       baseCurrency: BASE_CURRENCY,
       locale: DEFAULT_LOCALE,
-      schemaVersion: 2,
+      schemaVersion: 3,
     },
     assetClasses: [
       {
@@ -197,6 +209,7 @@ export function makeSyntheticCapitalData(): BackupData {
     budgetCategories: [],
     budgetPlanEntries: [],
     transactions: [],
+    importBatches: [],
   };
 }
 
@@ -212,6 +225,21 @@ export function makeSyntheticBackupFileV1(exportedAt: string): Record<string, un
       assetClasses: capital.assetClasses,
       holdings: capital.holdings,
       valuations: capital.valuations,
+    },
+  };
+}
+
+/** Surowy plik kopii v2 (sprzed T20): z budżetem, bez `importBatches`, `schemaVersion: 2`. */
+export function makeSyntheticBackupFileV2(exportedAt: string): Record<string, unknown> {
+  const { importBatches: _omit, ...data } = makeSyntheticBackupData();
+  void _omit;
+  return {
+    format: 'capital-backup',
+    schemaVersion: 2,
+    exportedAt,
+    data: {
+      ...data,
+      settings: { ...data.settings, schemaVersion: 2 },
     },
   };
 }

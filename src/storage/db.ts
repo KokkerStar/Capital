@@ -6,13 +6,14 @@ import type {
   BudgetKind,
   BudgetPlanEntry,
   Holding,
+  ImportBatch,
   Transaction,
   Valuation,
 } from '../domain';
 import { runMigrations } from './migrations';
 
 export const DB_NAME = 'capital';
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export interface CapitalDB extends DBSchema {
   settings: { key: 'app'; value: AppSettings };
@@ -26,7 +27,7 @@ export interface CapitalDB extends DBSchema {
   budgetCategories: {
     key: string;
     value: BudgetCategory;
-    indexes: { 'by-kind': BudgetKind };
+    indexes: { 'by-kind': BudgetKind; 'by-importBatch': string };
   };
   budgetPlanEntries: {
     key: string;
@@ -36,8 +37,9 @@ export interface CapitalDB extends DBSchema {
   transactions: {
     key: string;
     value: Transaction;
-    indexes: { 'by-date': string; 'by-category': string };
+    indexes: { 'by-date': string; 'by-category': string; 'by-importBatch': string };
   };
+  importBatches: { key: string; value: ImportBatch };
 }
 
 export type CapitalDatabase = IDBPDatabase<CapitalDB>;

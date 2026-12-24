@@ -8,6 +8,7 @@ import type {
 } from '../budget/types';
 import { validateBudgetSettings } from '../budget/validation';
 import type { AssetClass, Holding, Valuation } from '../capital/types';
+import type { ImportBatch } from '../import/types';
 import { isIsoDate, type IsoDate } from '../shared/dates';
 import { BASE_CURRENCY, isAmountMinor } from '../shared/money';
 import { isIsoMonth, type IsoMonth } from '../shared/months';
@@ -15,7 +16,7 @@ import { err, ok, type Result } from '../shared/result';
 import type { AppSettings } from '../shared/settings';
 
 export const BACKUP_FORMAT = 'capital-backup';
-export const BACKUP_SCHEMA_VERSION = 2;
+export const BACKUP_SCHEMA_VERSION = 3;
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const MAX_NAME_LENGTH = 60;
@@ -29,6 +30,7 @@ export interface BackupData {
   budgetCategories: BudgetCategory[];
   budgetPlanEntries: BudgetPlanEntry[];
   transactions: Transaction[];
+  importBatches: ImportBatch[];
 }
 
 export interface BackupCounts {
@@ -38,6 +40,7 @@ export interface BackupCounts {
   budgetCategories: number;
   budgetPlanEntries: number;
   transactions: number;
+  importBatches: number;
 }
 
 export interface BackupFile {
@@ -218,6 +221,19 @@ function canonicalTransaction(t: Transaction): Transaction {
   return out;
 }
 
+function canonicalImportBatch(b: ImportBatch): ImportBatch {
+  return {
+    id: b.id,
+    source: b.source,
+    fileName: b.fileName,
+    importedAt: b.importedAt,
+    counts: { transactions: b.counts.transactions, categories: b.counts.categories },
+    backupRef: b.backupRef,
+    createdAt: b.createdAt,
+    updatedAt: b.updatedAt,
+  };
+}
+
 export function serializeBackup(data: BackupData, exportedAt: string): string {
   const file: BackupFile = {
     format: BACKUP_FORMAT,
@@ -231,6 +247,7 @@ export function serializeBackup(data: BackupData, exportedAt: string): string {
       budgetCategories: [...data.budgetCategories].sort(compareById).map(canonicalBudgetCategory),
       budgetPlanEntries: [...data.budgetPlanEntries].sort(compareById).map(canonicalPlanEntry),
       transactions: [...data.transactions].sort(compareById).map(canonicalTransaction),
+      importBatches: [...data.importBatches].sort(compareById).map(canonicalImportBatch),
     },
   };
   return `${JSON.stringify(file, null, 2)}\n`;
@@ -248,26 +265,24 @@ export function countBackup(data: BackupData): BackupCounts {
     budgetCategories: data.budgetCategories.length,
     budgetPlanEntries: data.budgetPlanEntries.length,
     transactions: data.transactions.length,
+    importBatches: data.importBatches.length,
   };
 }
 
 /**
  * Migracja kopii starszych schematów w pamięci (PLAN.md §6).
  * v1 → v2: kopia v1 nie ma budżetu, więc dostaje puste tablice budżetu.
+ * v2 → v3: kopia v2 nie ma paczek importu, więc dostaje pustą listę (D23).
  */
 function migrateBackup(raw: UnknownRecord): UnknownRecord {
+  let data = raw.data as UnknownRecord;
   if (raw.schemaVersion === 1) {
-    return {
-      ...raw,
-      data: {
-        ...(raw.data as UnknownRecord),
-        budgetCategories: [],
-        budgetPlanEntries: [],
-        transactions: [],
-      },
-    };
+    data = { ...data, budgetCategories: [], budgetPlanEntries: [], transactions: [] };
   }
-  return raw;
+  if (raw.schemaVersion === 1 || raw.schemaVersion === 2) {
+    data = { ...data, importBatches: [] };
+  }
+  return { ...raw, data };
 }
 
 function isBudgetKind(value: unknown): value is BudgetKind {
@@ -912,6 +927,56 @@ function validateTransactionRecord(
   return record;
 }
 
+function validateImportBatchRecord(
+  raw: unknown,
+  index: number,
+  seenIds: Set<string>,
+  issues: BackupIssue[],
+): ImportBatch | undefined {
+  const basePath = `data.importBatches[${index}]`;
+  if (!isPlainObject(raw)) {
+    issues.push({ path: basePath, code: 'invalidField' });
+    return undefined;
+  }
+  const meta = checkRecordMeta(raw, basePath, seenIds, issues);
+  let valid = meta !== undefined;
+
+  if (raw.source !== 'xlsx' && raw.source !== 'csv') {
+    issues.push({ path: `${basePath}.source`, code: 'invalidField' });
+    valid = false;
+  }
+  for (const field of ['fileName', 'importedAt', 'backupRef'] as const) {
+    if (!isNonEmptyString(raw[field])) {
+      issues.push({ path: `${basePath}.${field}`, code: 'invalidField' });
+      valid = false;
+    }
+  }
+  const counts = raw.counts;
+  if (
+    !isPlainObject(counts) ||
+    !isNonNegativeInt(counts.transactions) ||
+    !isNonNegativeInt(counts.categories)
+  ) {
+    issues.push({ path: `${basePath}.counts`, code: 'invalidField' });
+    valid = false;
+  }
+
+  if (!valid || !meta) {
+    return undefined;
+  }
+  const c = counts as { transactions: number; categories: number };
+  return {
+    id: meta.id,
+    source: raw.source as ImportBatch['source'],
+    fileName: raw.fileName as string,
+    importedAt: raw.importedAt as string,
+    counts: { transactions: c.transactions, categories: c.categories },
+    backupRef: raw.backupRef as string,
+    createdAt: meta.createdAt,
+    updatedAt: meta.updatedAt,
+  };
+}
+
 export function parseBackup(text: string): Result<BackupFile, BackupIssue[]> {
   let parsed: unknown;
   try {
@@ -1057,6 +1122,19 @@ export function parseBackup(text: string): Result<BackupFile, BackupIssue[]> {
     }
   }
 
+  const importBatches: ImportBatch[] = [];
+  if (!Array.isArray(rawData.importBatches)) {
+    issues.push({ path: 'data.importBatches', code: 'invalidField' });
+  } else {
+    const batchIds = new Set<string>();
+    for (let i = 0; i < rawData.importBatches.length; i += 1) {
+      const record = validateImportBatchRecord(rawData.importBatches[i], i, batchIds, issues);
+      if (record) {
+        importBatches.push(record);
+      }
+    }
+  }
+
   if (issues.length > 0 || !settings) {
     return err(issues);
   }
@@ -1073,6 +1151,7 @@ export function parseBackup(text: string): Result<BackupFile, BackupIssue[]> {
       budgetCategories,
       budgetPlanEntries,
       transactions,
+      importBatches,
     },
   });
 }

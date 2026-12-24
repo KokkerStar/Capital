@@ -1,6 +1,14 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { latestValuation, parseBackup, serializeBackup } from '../domain';
+import {
+  buildTransactionImport,
+  latestValuation,
+  parseBackup,
+  serializeBackup,
+  suggestCategoryResolutions,
+  type RawSheet,
+  type TransactionImportReport,
+} from '../domain';
 import { makeSyntheticBackupData } from '../domain/backup/test-fixtures';
 import {
   ensureSeeded,
@@ -16,6 +24,7 @@ import {
   NotFoundError,
   type AppDeps,
   type CapitalService,
+  type TransactionImportCommit,
 } from './capitalService';
 
 function createDeterministicDeps(): AppDeps {
@@ -610,6 +619,7 @@ describe('capitalService', () => {
           budgetCategories: 2,
           budgetPlanEntries: 2,
           transactions: 3,
+          importBatches: 1,
         });
         expect(preview.value.current).toEqual({
           assetClasses: beforeClasses.length,
@@ -618,6 +628,7 @@ describe('capitalService', () => {
           budgetCategories: 0,
           budgetPlanEntries: 0,
           transactions: 0,
+          importBatches: 0,
         });
       }
 
@@ -1173,6 +1184,151 @@ describe('capitalService', () => {
 
       expect(renamed.ok && renamed.value.linkedHoldingId).toBe(holding.id);
       expect(archived.ok && archived.value.linkedHoldingId).toBe(holding.id);
+    });
+  });
+});
+
+describe('capitalService — transaction import (T20)', () => {
+  let db: CapitalDatabase;
+  let dbName: string;
+  let service: CapitalService;
+
+  const MAPPING = {
+    headerRow: 0,
+    columns: { date: 0, kind: 1, category: 2, amount: 3, details: 4 },
+  };
+
+  async function setup(): Promise<{ existingId: string }> {
+    const created = await service.createBudgetCategory({ kind: 'expense', name: 'Wydatek A' });
+    if (!created.ok) throw new Error('setup');
+    const added = await service.addTransaction({
+      date: '2026-12-01',
+      kind: 'expense',
+      categoryId: created.value.id,
+      amountMinor: 1_000,
+    });
+    if (!added.ok) throw new Error('setup');
+    return { existingId: created.value.id };
+  }
+
+  async function report(rows: RawSheet['rows']) {
+    return buildTransactionImport({
+      sheet: { name: 'Arkusz', rows: [['Data', 'Typ', 'Kategoria', 'Kwota', 'Opis'], ...rows] },
+      mapping: MAPPING,
+      resolutions: new Map(),
+      categories: await service.listBudgetCategories({ includeArchived: true }),
+      transactions: await service.listTransactions(),
+    });
+  }
+
+  const ROWS: RawSheet['rows'] = [
+    ['2026-12-01', 'Wydatek', 'Wydatek A', 10, null], // duplikat istniejącej
+    ['2026-12-02', 'Wydatek', 'wydatek a', 20, 'Pozycja A'],
+    ['2026-12-03', 'Wpływ', 'Wpływ Z', 5000, null], // nowa kategoria
+  ];
+
+  function commit(r: TransactionImportReport, overrides: Partial<TransactionImportCommit> = {}) {
+    return service.commitTransactionImport({
+      report: r,
+      resolutions: new Map(),
+      source: 'csv',
+      fileName: 'eksport.csv',
+      backupRef: 'capital-backup-2026-12-19.json',
+      skipDuplicates: true,
+      ...overrides,
+    });
+  }
+
+  beforeEach(async () => {
+    const opened = await openTestDb();
+    db = opened.db;
+    dbName = opened.name;
+    const deps = createDeterministicDeps();
+    await ensureSeeded(db, deps);
+    service = createCapitalService(db, deps);
+  });
+
+  afterEach(async () => {
+    await closeAndDeleteDb(db, dbName);
+  });
+
+  it('commits valid drafts as one batch, skipping duplicates and creating new categories', async () => {
+    const { existingId } = await setup();
+    const result = await commit(await report(ROWS));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const batch = result.value;
+    expect(batch).toMatchObject({
+      source: 'csv',
+      fileName: 'eksport.csv',
+      backupRef: 'capital-backup-2026-12-19.json',
+      counts: { transactions: 2, categories: 1 },
+    });
+    expect(await service.listImportBatches()).toEqual([batch]);
+
+    const imported = (await service.listTransactions()).filter((t) => t.importBatchId === batch.id);
+    expect(imported).toHaveLength(2);
+    expect(imported[0]).toMatchObject({
+      date: '2026-12-02',
+      categoryId: existingId,
+      amountMinor: 2_000,
+      details: 'Pozycja A',
+      currency: 'PLN',
+    });
+
+    const created = (await service.listBudgetCategories()).find((c) => c.name === 'Wpływ Z');
+    expect(created).toMatchObject({ kind: 'income', importBatchId: batch.id, archived: false });
+    expect(imported[1]!.categoryId).toBe(created!.id);
+  });
+
+  it('keeps duplicates when skipDuplicates is false', async () => {
+    await setup();
+    const result = await commit(await report(ROWS), { skipDuplicates: false });
+    expect(result.ok && result.value.counts.transactions).toBe(3);
+  });
+
+  it('rejects stale category decisions and empty reports without writing anything', async () => {
+    const { existingId } = await setup();
+    const r = await report(ROWS);
+    // Decyzje użytkownika zapisane w chwili raportu (kreator przekazuje pełną mapę).
+    const resolutions = suggestCategoryResolutions(
+      r.categoryKeys,
+      await service.listBudgetCategories({ includeArchived: true }),
+    );
+    const before = await service.listTransactions();
+
+    await service.setBudgetCategoryArchived(existingId, true);
+    expect(await commit(r, { resolutions })).toEqual({ ok: false, error: 'staleCategories' });
+
+    await service.setBudgetCategoryArchived(existingId, false);
+    await service.createBudgetCategory({ kind: 'income', name: 'WPŁYW Z' });
+    expect(await commit(r, { resolutions })).toEqual({ ok: false, error: 'staleCategories' });
+
+    expect(await commit(await report([]))).toEqual({ ok: false, error: 'nothingToImport' });
+    expect(await commit(await report([ROWS[0]!]))).toEqual({
+      ok: false,
+      error: 'nothingToImport',
+    });
+
+    expect(await service.listTransactions()).toEqual(before);
+    expect(await service.listImportBatches()).toEqual([]);
+  });
+
+  it('undoes a batch once, then reports notFound', async () => {
+    await setup();
+    const committed = await commit(await report(ROWS));
+    if (!committed.ok) throw new Error('commit');
+
+    expect(await service.undoImportBatch(committed.value.id)).toEqual({
+      ok: true,
+      value: { transactions: 2, categories: 1, keptCategories: 0 },
+    });
+    expect(await service.listTransactions()).toHaveLength(1);
+    expect((await service.listBudgetCategories()).map((c) => c.name)).not.toContain('Wpływ Z');
+    expect(await service.undoImportBatch(committed.value.id)).toEqual({
+      ok: false,
+      error: 'notFound',
     });
   });
 });

@@ -91,8 +91,8 @@ describe('storage/migrations v1 → v2', () => {
   });
 
   it('has one migration per schema version', () => {
-    expect(SCHEMA_VERSION).toBe(2);
-    expect(MIGRATIONS.length).toBe(2);
+    expect(SCHEMA_VERSION).toBe(3);
+    expect(MIGRATIONS.length).toBe(3);
   });
 
   it('keeps every v1 record intact, adds empty budget stores and bumps settings.schemaVersion', async () => {
@@ -103,8 +103,8 @@ describe('storage/migrations v1 → v2', () => {
     const db = await openCapitalDb({ name });
     open.push(db);
 
-    expect(db.version).toBe(2);
-    expect(await db.get('settings', 'app')).toEqual({ ...V1_SETTINGS, schemaVersion: 2 });
+    expect(db.version).toBe(SCHEMA_VERSION);
+    expect(await db.get('settings', 'app')).toEqual({ ...V1_SETTINGS, schemaVersion: 3 });
     expect(await db.getAll('assetClasses')).toEqual([V1_CLASS]);
     expect(await db.getAll('holdings')).toEqual([V1_HOLDING]);
     expect(await db.getAll('valuations')).toEqual(V1_VALUATIONS);
@@ -160,6 +160,97 @@ describe('storage/migrations v1 → v2', () => {
     open.push(db);
 
     expect(onBlocking).toHaveBeenCalledTimes(1);
-    expect(db.version).toBe(2);
+    expect(db.version).toBe(SCHEMA_VERSION);
+  });
+});
+
+const V2_CATEGORY = {
+  id: 'bcat-1',
+  kind: 'expense',
+  name: 'Wydatek A',
+  order: 0,
+  archived: false,
+  importBatchId: 'batch-old',
+  createdAt: TS,
+  updatedAt: TS,
+} as const;
+
+const V2_TRANSACTION = {
+  id: 'tx-1',
+  date: '2026-01-10',
+  kind: 'expense',
+  categoryId: 'bcat-1',
+  amountMinor: 1_000,
+  currency: BASE_CURRENCY,
+  importBatchId: 'batch-old',
+  createdAt: TS,
+  updatedAt: TS,
+} as const;
+
+const V2_PLAN_ENTRY = {
+  id: 'plan-1',
+  categoryId: 'bcat-1',
+  month: '2026-01',
+  amountMinor: 2_000,
+  currency: BASE_CURRENCY,
+  createdAt: TS,
+  updatedAt: TS,
+} as const;
+
+/** Tworzy bazę tak, jak zrobiłaby to aplikacja sprzed T20 (migracje v1 i v2). */
+async function createV2Database(name: string): Promise<void> {
+  const db = await openDB<CapitalDB>(name, 2, {
+    upgrade(database, oldVersion, _newVersion, tx) {
+      runMigrations(database, oldVersion, 2, tx);
+    },
+  });
+  await db.put('settings', { ...V1_SETTINGS, schemaVersion: 2 });
+  await db.put('assetClasses', V1_CLASS);
+  await db.put('holdings', V1_HOLDING);
+  for (const valuation of V1_VALUATIONS) {
+    await db.put('valuations', { ...valuation });
+  }
+  await db.put('budgetCategories', { ...V2_CATEGORY });
+  await db.put('transactions', { ...V2_TRANSACTION });
+  await db.put('budgetPlanEntries', { ...V2_PLAN_ENTRY });
+  db.close();
+}
+
+describe('storage/migrations v2 → v3', () => {
+  const names: string[] = [];
+  const open: CapitalDatabase[] = [];
+
+  afterEach(async () => {
+    while (open.length > 0) {
+      open.pop()?.close();
+    }
+    while (names.length > 0) {
+      await deleteDB(names.pop()!);
+    }
+  });
+
+  it('keeps every v2 record intact, adds importBatches and batch indexes, bumps schemaVersion', async () => {
+    const name = uniqueDbName();
+    names.push(name);
+    await createV2Database(name);
+
+    const db = await openCapitalDb({ name });
+    open.push(db);
+
+    expect(db.version).toBe(3);
+    expect(await db.get('settings', 'app')).toEqual({ ...V1_SETTINGS, schemaVersion: 3 });
+    expect(await db.getAll('assetClasses')).toEqual([V1_CLASS]);
+    expect(await db.getAll('holdings')).toEqual([V1_HOLDING]);
+    expect(await db.getAll('valuations')).toEqual(V1_VALUATIONS);
+    expect(await db.getAll('budgetCategories')).toEqual([V2_CATEGORY]);
+    expect(await db.getAll('transactions')).toEqual([V2_TRANSACTION]);
+    expect(await db.getAll('budgetPlanEntries')).toEqual([V2_PLAN_ENTRY]);
+    expect(await db.getAll('importBatches')).toEqual([]);
+    expect(await db.getAllFromIndex('transactions', 'by-importBatch', 'batch-old')).toEqual([
+      V2_TRANSACTION,
+    ]);
+    expect(await db.getAllFromIndex('budgetCategories', 'by-importBatch', 'batch-old')).toEqual([
+      V2_CATEGORY,
+    ]);
   });
 });
