@@ -8,7 +8,7 @@ import {
   type IsoDate,
   type Transaction,
 } from '../domain';
-import { amountErrorMessage, budgetTexts, texts } from './texts';
+import { amountErrorMessage, beforeStartYearText, budgetTexts, texts } from './texts';
 
 const KINDS: readonly BudgetKind[] = ['income', 'expense', 'savings'];
 
@@ -23,6 +23,8 @@ export interface TransactionFormProps {
   };
   /** Wszystkie kategorie (z archiwalnymi); formularz pokazuje aktywne wybranego rodzaju. */
   categories: readonly BudgetCategory[];
+  /** Pierwszy dzień roku startowego; wcześniejsza transakcja nie byłaby widoczna (D33). */
+  minDate: string;
   /** Przy edycji: obecna kategoria transakcji, dozwolona także, gdy jest archiwalna (D19). */
   currentCategoryId?: string;
   onSubmit: (draft: TransactionDraft) => Promise<BudgetCommandResult<Transaction>>;
@@ -63,6 +65,7 @@ export function TransactionForm({
   legend,
   initial,
   categories,
+  minDate,
   currentCategoryId,
   onSubmit,
   onSaved,
@@ -116,6 +119,9 @@ export function TransactionForm({
     }
 
     const local: FieldErrors = {};
+    if (date !== '' && date < minDate) {
+      local.date = beforeStartYearText(minDate.slice(0, 4));
+    }
     if (categoryId === '') {
       local.category = budgetTexts.txErrors.category;
     }
@@ -125,7 +131,7 @@ export function TransactionForm({
     } else if (parsed.value <= 0) {
       local.amount = budgetTexts.txErrors.positive;
     }
-    if (local.category || local.amount || !parsed.ok) {
+    if (local.date || local.category || local.amount || !parsed.ok) {
       setErrors(local);
       focusFirst(local);
       return;

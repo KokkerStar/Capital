@@ -89,6 +89,7 @@ export {
   periodRange,
   type BudgetPeriod,
 } from './budget/period';
+export { clampToStartYear, firstBudgetMonth } from './budget/startYear';
 export {
   planAmount,
   planRowTotals,

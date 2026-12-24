@@ -167,7 +167,7 @@ describe('BudgetCapitalCard (via App)', () => {
 
     const before = card.textContent;
     await user.selectOptions(screen.getByLabelText(budgetTexts.dashPeriodLabel), 'styczeń');
-    await user.click(screen.getByRole('button', { name: budgetTexts.previousYear }));
+    await user.click(screen.getByRole('button', { name: budgetTexts.nextYear }));
     await screen.findAllByText(budgetTexts.dashEmptySection);
     // Ten sam element: zmiana okresu nie montuje karty od nowa, więc nic nie miga.
     expect(screen.getByRole('region', { name: budgetTexts.dashCapitalTitle })).toBe(card);

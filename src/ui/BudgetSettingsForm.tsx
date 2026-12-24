@@ -33,6 +33,7 @@ function SettingsFields({ initial }: { initial: BudgetSettings }): JSX.Element {
 
   const yearId = useId();
   const yearErrorId = useId();
+  const yearHintId = useId();
   const dayId = useId();
   const dayErrorId = useId();
   const modeName = useId();
@@ -112,13 +113,16 @@ function SettingsFields({ initial }: { initial: BudgetSettings }): JSX.Element {
               setErrors((prev) => ({ ...prev, budgetStartYear: undefined }));
             }}
             aria-invalid={errors.budgetStartYear ? 'true' : undefined}
-            aria-describedby={errors.budgetStartYear ? yearErrorId : undefined}
+            aria-describedby={errors.budgetStartYear ? `${yearErrorId} ${yearHintId}` : yearHintId}
           />
           {errors.budgetStartYear ? (
             <p id={yearErrorId} className="field-error">
               {budgetValidationMessage(errors.budgetStartYear)}
             </p>
           ) : null}
+          <p id={yearHintId} className="settings-hint">
+            {budgetTexts.startYearHint}
+          </p>
         </div>
 
         <fieldset className="settings-group">

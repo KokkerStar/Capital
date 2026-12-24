@@ -691,7 +691,21 @@ export function createCapitalService(db: CapitalDatabase, deps?: Partial<AppDeps
 
     async getBudgetSettings() {
       const settings = await getSettings(db);
-      return settings?.budget ?? defaultBudgetSettings(resolvedDeps.today());
+      if (settings?.budget) {
+        return settings.budget;
+      }
+      // Bez zapisanego roku startowego Budżet sięga do najstarszych danych, żeby nowy rok
+      // kalendarzowy ich nie ukrył (D33).
+      const defaults = defaultBudgetSettings(resolvedDeps.today());
+      const [firstPlanEntry] = await listPlanEntries(db);
+      const [firstTransaction] = await listTransactions(db);
+      const dataYears = [firstPlanEntry?.month, firstTransaction?.date]
+        .filter((value) => value !== undefined)
+        .map((value) => Number(value.slice(0, 4)));
+      return {
+        ...defaults,
+        budgetStartYear: Math.min(defaults.budgetStartYear, ...dataYears),
+      };
     },
 
     async updateBudgetSettings(input) {

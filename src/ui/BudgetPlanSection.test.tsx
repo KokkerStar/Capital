@@ -216,6 +216,24 @@ describe('BudgetPlanSection (via App)', () => {
     ).toHaveValue('100,00');
   });
 
+  it('stops at January of the start year', async () => {
+    const { user } = await renderBudget();
+    await addCategory(user, 'income', 'Wpływ A');
+    await openPlan(user);
+    await screen.findByRole('table');
+
+    const previous = () => screen.getByRole('button', { name: budgetTexts.previousMonth });
+    for (let index = new Date().getMonth(); index > 0; index -= 1) {
+      expect(previous()).toBeEnabled();
+      await user.click(previous());
+    }
+    await screen.findByRole('table', { name: planMonthTitle(`${YEAR}-01`) });
+    expect(previous()).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: budgetTexts.planRangeYear }));
+    expect(screen.getByRole('button', { name: budgetTexts.previousYear })).toBeDisabled();
+  });
+
   it('keeps the whole year one tap away, without fields in the preview', async () => {
     const { user } = await renderBudget();
     await addCategory(user, 'income', 'Wpływ A');

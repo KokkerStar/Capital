@@ -183,6 +183,40 @@ describe('BudgetDashboardSection (via App)', () => {
     }
   });
 
+  it('does not go back before the start year and opens on a later one', async () => {
+    const user = await renderBudget();
+    await seed(user);
+    await screen.findByLabelText(budgetTexts.dashKpiLabel);
+    const previous = () => screen.getByRole('button', { name: budgetTexts.previousYear });
+    expect(previous()).toBeDisabled();
+
+    async function saveStartYear(year: number): Promise<void> {
+      await user.click(tab(budgetTexts.tabSettings));
+      const input = await screen.findByLabelText(budgetTexts.startYearLabel);
+      await user.clear(input);
+      await user.type(input, String(year));
+      await user.click(screen.getByRole('button', { name: texts.saveButton }));
+      await screen.findByText(budgetTexts.settingsSaved);
+      await user.click(tab(budgetTexts.tabDashboard));
+      await screen.findByLabelText(budgetTexts.dashKpiLabel);
+    }
+
+    await saveStartYear(YEAR - 1);
+    await user.click(previous());
+    expect(screen.getByLabelText(budgetTexts.dashYearLabel)).toHaveTextContent(String(YEAR - 1));
+    expect(previous()).toBeDisabled();
+
+    await saveStartYear(YEAR + 1);
+    expect(screen.getByLabelText(budgetTexts.dashYearLabel)).toHaveTextContent(String(YEAR + 1));
+    expect(screen.getByLabelText(budgetTexts.dashPeriodLabel)).toHaveValue('01');
+    expect(previous()).toBeDisabled();
+    await user.selectOptions(screen.getByLabelText(budgetTexts.dashPeriodLabel), 'maj');
+    expect(screen.getByLabelText(budgetTexts.dashPeriodLabel)).toHaveValue('05');
+
+    await saveStartYear(YEAR);
+    expect(kpi('Wydatki')).toBe('1400,00 zł | z planu 1000,00 zł');
+  });
+
   it('draws no charts from transactions', async () => {
     const user = await renderBudget();
     await seed(user);
@@ -207,8 +241,8 @@ describe('BudgetDashboardSection (via App)', () => {
     expect(kpi('Wydatki')).toBe('1400,00 zł | z planu 1000,00 zł');
     expect(kpi(budgetTexts.dashBalance)).toMatch(/ z 36[56] dni$/);
 
-    await user.click(screen.getByRole('button', { name: budgetTexts.previousYear }));
-    expect(screen.getByLabelText(budgetTexts.dashYearLabel)).toHaveTextContent(String(YEAR - 1));
+    await user.click(screen.getByRole('button', { name: budgetTexts.nextYear }));
+    expect(screen.getByLabelText(budgetTexts.dashYearLabel)).toHaveTextContent(String(YEAR + 1));
     expect(await screen.findAllByText(budgetTexts.dashEmptySection)).toHaveLength(3);
     expect(kpi(budgetTexts.dashBalance)).toContain('Stopa oszczędności — ·');
   });

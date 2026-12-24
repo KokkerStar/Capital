@@ -2612,6 +2612,12 @@ h3 {
   padding: 0 1.5rem;
 }
 
+.settings-hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
 .settings-status {
   margin: 0;
   font-size: 0.875rem;

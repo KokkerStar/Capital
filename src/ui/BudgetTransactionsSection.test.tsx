@@ -4,7 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { formatMoney } from '../domain';
 import { App } from './App';
-import { budgetTexts, monthLabel, texts, transactionActionLabel } from './texts';
+import {
+  beforeStartYearText,
+  budgetTexts,
+  monthLabel,
+  texts,
+  transactionActionLabel,
+} from './texts';
 
 function deleteDb(name: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -297,5 +303,30 @@ describe('BudgetTransactionsSection (via App)', () => {
       monthLabel('2026-12'),
     );
     expect(items()).toHaveLength(1);
+  });
+
+  it('rejects a date before the start year and stops at its January', async () => {
+    const { user } = await renderBudget();
+    await addCategory(user, 'expense', 'Wydatek B');
+    await openTransactions(user);
+    const startYear = new Date().getFullYear();
+
+    await user.click(await screen.findByRole('button', { name: budgetTexts.txAdd }));
+    const form = screen.getByRole('group', { name: budgetTexts.txFormAddLegend });
+    const date = within(form).getByLabelText(budgetTexts.txDateLabel);
+    fireEvent.change(date, { target: { value: `${startYear - 1}-12-31` } });
+    await user.selectOptions(within(form).getByLabelText(budgetTexts.txCategoryLabel), 'Wydatek B');
+    await user.type(within(form).getByLabelText(budgetTexts.txAmountLabel), '10');
+    await user.click(within(form).getByRole('button', { name: texts.saveButton }));
+    expect(within(form).getByText(beforeStartYearText(String(startYear)))).toBeInTheDocument();
+    expect(date).toHaveFocus();
+
+    fireEvent.change(date, { target: { value: `${startYear}-01-01` } });
+    await user.click(within(form).getByRole('button', { name: texts.saveButton }));
+    await expect.poll(() => items().length).toBe(1);
+    expect(screen.getByLabelText(budgetTexts.txMonthLabel)).toHaveTextContent(
+      monthLabel(`${startYear}-01`),
+    );
+    expect(screen.getByRole('button', { name: budgetTexts.previousMonth })).toBeDisabled();
   });
 });
