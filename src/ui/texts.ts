@@ -588,10 +588,10 @@ export const planImportTexts = {
   targetLabel: 'Co importujesz',
   targetTransactions: 'Transakcje',
   targetPlan: 'Plan roczny',
-  title: 'Plan z pliku',
+  title: 'Podgląd planu',
   yearLabel: 'Rok planu',
-  yearAssumed: 'W nagłówkach nie ma roku, więc wybierz go tutaj.',
-  tableLabel: 'Podgląd planu',
+  yearAssumed: 'W tabeli nie ma roku, więc wybierz go tutaj.',
+  tableLabel: 'Plan do zaimportowania',
   categoryHeader: 'Kategoria',
   totalHeader: 'Suma roku',
   statusNew: 'nowa kategoria',
@@ -599,7 +599,7 @@ export const planImportTexts = {
   skipEmpty: 'Pomiń kategorie bez kwot w tym roku',
   issuesNote: 'Te pozycje zostaną pominięte:',
   nothing: 'W tym roku nie ma nic do zaimportowania.',
-  keepNote: 'Puste komórki w pliku nie zmieniają planu w aplikacji.',
+  keepNote: 'Puste komórki nie zmieniają planu w aplikacji.',
   undoNote:
     'Tego importu nie cofa przycisk. Poprzedni stan przywrócisz z pobranej kopii zapasowej.',
   issueCodes: {
@@ -608,6 +608,17 @@ export const planImportTexts = {
     invalidAmount: 'nieprawidłowa kwota',
     negative: 'kwota ujemna',
   } as Record<PlanImportIssueCode, string>,
+};
+
+export const planPasteTexts = {
+  title: 'Wklej plan z dowolnej tabeli',
+  intro:
+    'W Excelu albo Arkuszach Google zaznacz nazwy kategorii razem z kwotami, skopiuj (Ctrl+C) i wklej poniżej (Ctrl+V). Wiersz z miesiącami możesz skopiować albo pominąć.',
+  fieldLabel: 'Skopiowana tabela',
+  kindLabel: 'Co to za kategorie',
+  firstMonthLabel: 'Miesiąc pierwszej kolumny z kwotami',
+  notRecognized:
+    'Nie widzę tu tabeli z kategoriami. Skopiuj same komórki: nazwy w jednej kolumnie, a kwoty w następnych.',
 };
 
 const AMOUNT_FORMS = { one: 'kwotę', few: 'kwoty', many: 'kwot' } as const;

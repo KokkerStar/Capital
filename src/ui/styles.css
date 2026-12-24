@@ -2340,25 +2340,35 @@ h3 {
   max-width: 100%;
 }
 
-.plan-import-table {
-  min-width: 0;
+.plan-import-preview {
+  margin: 0.75rem 0;
+  box-shadow: none;
 }
 
-.plan-import-table .plan-amount,
-.plan-import-table th:nth-child(2) {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.plan-import-table tbody th {
-  overflow-wrap: anywhere;
-}
-
-.plan-import-kind {
+.plan-import-status {
   display: block;
   font-size: 0.75rem;
   font-weight: 400;
   color: var(--text-muted);
+}
+
+.plan-paste-input {
+  width: 100%;
+  min-height: 7rem;
+  padding: 0.625rem 0.75rem;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--text);
+  white-space: pre;
+  resize: vertical;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.plan-paste-input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 0;
 }
 
 /* Usuwanie z potwierdzeniem w miejscu (T25, D28) */

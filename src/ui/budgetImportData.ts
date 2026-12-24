@@ -6,7 +6,9 @@ import {
   parsePlanSheet,
   suggestCategoryResolutions,
   type BudgetCategory,
+  type BudgetKind,
   type BudgetPlanEntry,
+  type IsoMonth,
   type ColumnMapping,
   type CategoryResolution,
   type ImportCategoryKey,
@@ -87,6 +89,33 @@ export function resolutionValue(resolution: CategoryResolution): string {
 export function defaultSheetIndex(workbook: RawWorkbook): number {
   const index = workbook.sheets.findIndex((sheet) => guessColumnMapping(sheet) !== null);
   return index === -1 ? 0 : index;
+}
+
+export interface PlanImportGroup {
+  kind: BudgetKind;
+  rows: PlanImportPreview['rows'];
+  /** Sumy grupy w kolejności `months`, do porównania z arkuszem. */
+  monthTotals: number[];
+  totalMinor: number;
+}
+
+export function groupPlanPreview(
+  rows: PlanImportPreview['rows'],
+  months: readonly IsoMonth[],
+): PlanImportGroup[] {
+  return (['income', 'expense', 'savings'] as const)
+    .map((kind) => {
+      const own = rows.filter((row) => row.category.kind === kind);
+      return {
+        kind,
+        rows: own,
+        monthTotals: months.map((month) =>
+          own.reduce((sum, row) => sum + (row.category.amounts.get(month) ?? 0), 0),
+        ),
+        totalMinor: own.reduce((sum, row) => sum + row.totalMinor, 0),
+      };
+    })
+    .filter((group) => group.rows.length > 0);
 }
 
 /** Pierwszy arkusz z planem rocznym (T27) albo -1. */

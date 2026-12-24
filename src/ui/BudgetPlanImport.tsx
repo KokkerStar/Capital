@@ -1,14 +1,14 @@
-import { useState, type JSX } from 'react';
+import { useId, useState, type JSX } from 'react';
 import { useCapitalService, usePlanEntries, useToday } from '../app';
 import {
   BASE_CURRENCY,
   categoryKeyId,
   formatMoney,
-  parsePlanSheet,
+  periodMonths,
   type BudgetCategory,
-  type RawSheet,
+  type PlanSheet,
 } from '../domain';
-import { buildPlanImportPreview } from './budgetImportData';
+import { buildPlanImportPreview, groupPlanPreview } from './budgetImportData';
 import { downloadJsonFile } from './download';
 import {
   budgetTexts,
@@ -19,17 +19,34 @@ import {
   planImportReplaceText,
   planImportSuccessText,
   planImportTexts,
+  tableRegionLabel,
 } from './texts';
 
 const MAX_DISPLAYED_ISSUES = 50;
 
-/** Podgląd i zapis planu rocznego z arkusza (T27, D30). */
+function AmountCell({
+  amountMinor,
+  total = false,
+}: {
+  amountMinor: number;
+  total?: boolean;
+}): JSX.Element {
+  const zero = amountMinor === 0 ? ' plan-amount-zero' : '';
+  return (
+    <td className={`plan-amount${zero}${total ? ' plan-total' : ''}`}>
+      {formatMoney(amountMinor, BASE_CURRENCY)}
+    </td>
+  );
+}
+
+/** Podgląd i zapis planu rocznego z arkusza albo ze schowka (T27, T28, D30, D31). */
 export function BudgetPlanImport({
-  sheet,
+  parse,
   categories,
   onImported,
 }: {
-  sheet: RawSheet;
+  /** Odczyt planu; rok dotyczy tabel, które go nie podają. */
+  parse: (year: number) => PlanSheet | null;
   categories: readonly BudgetCategory[];
   onImported: (message: string) => void;
 }): JSX.Element | null {
@@ -40,20 +57,26 @@ export function BudgetPlanImport({
   const [committing, setCommitting] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const defaultPlan = parsePlanSheet(sheet, currentYear);
+  const id = useId();
+  const defaultPlan = parse(currentYear);
   const yearOptions = defaultPlan?.yearAssumed
     ? [currentYear - 1, currentYear, currentYear + 1]
     : (defaultPlan?.years ?? []);
   const year =
-    pickedYear ??
-    (yearOptions.includes(currentYear) ? currentYear : (yearOptions[0] ?? currentYear));
-  const plan = parsePlanSheet(sheet, year);
+    pickedYear !== null && yearOptions.includes(pickedYear)
+      ? pickedYear
+      : yearOptions.includes(currentYear)
+        ? currentYear
+        : (yearOptions[0] ?? currentYear);
+  const plan = parse(year);
   const entries = usePlanEntries(year);
   if (!plan) {
     return null;
   }
 
   const preview = buildPlanImportPreview(plan, year, categories, entries ?? [], skipEmpty);
+  const months = periodMonths({ kind: 'year', year });
+  const groups = groupPlanPreview(preview.rows, months);
 
   async function handleCommit(): Promise<void> {
     setCommitting(true);
@@ -85,12 +108,12 @@ export function BudgetPlanImport({
   }
 
   return (
-    <section className="import-card" aria-labelledby="plan-import-title">
-      <h3 id="plan-import-title">{planImportTexts.title}</h3>
+    <section className="import-card" aria-labelledby={`${id}-title`}>
+      <h3 id={`${id}-title`}>{planImportTexts.title}</h3>
       <div className="field">
-        <label htmlFor="plan-import-year">{planImportTexts.yearLabel}</label>
+        <label htmlFor={`${id}-year`}>{planImportTexts.yearLabel}</label>
         <select
-          id="plan-import-year"
+          id={`${id}-year`}
           value={year}
           onChange={(event) => setPickedYear(Number(event.target.value))}
         >
@@ -103,39 +126,62 @@ export function BudgetPlanImport({
       </div>
       {plan.yearAssumed ? <p className="empty-hint">{planImportTexts.yearAssumed}</p> : null}
 
-      <div className="import-table-wrapper">
-        <table className="import-table plan-import-table" aria-label={planImportTexts.tableLabel}>
-          <thead>
-            <tr>
-              <th scope="col">{planImportTexts.categoryHeader}</th>
-              <th scope="col">{planImportTexts.totalHeader}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {preview.rows.map((row) => (
-              <tr key={categoryKeyId(row.category)}>
-                <th scope="row">
-                  {row.category.name}
-                  <span className="plan-import-kind">
-                    {budgetTexts.kindTitles[row.category.kind]} ·{' '}
-                    {row.isNew ? planImportTexts.statusNew : planImportTexts.statusExisting}
-                  </span>
+      <div
+        className="plan-table-wrapper plan-import-preview"
+        role="region"
+        aria-label={tableRegionLabel(planImportTexts.tableLabel)}
+        tabIndex={0}
+      >
+        <table className="plan-table" aria-label={planImportTexts.tableLabel}>
+          {groups.map((group) => (
+            <tbody key={group.kind} aria-label={budgetTexts.kindTitles[group.kind]}>
+              <tr className="plan-group-header">
+                <th scope="rowgroup" className="plan-sticky">
+                  {budgetTexts.kindTitles[group.kind]}
                 </th>
-                <td className="plan-amount">{formatMoney(row.totalMinor, BASE_CURRENCY)}</td>
+                <th scope="col">{planImportTexts.totalHeader}</th>
+                {budgetTexts.monthShort.map((name) => (
+                  <th key={name} scope="col">
+                    {name}
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
+              {group.rows.map((row) => (
+                <tr key={categoryKeyId(row.category)}>
+                  <th scope="row" className="plan-sticky">
+                    {row.category.name}
+                    <span className="plan-import-status">
+                      {row.isNew ? planImportTexts.statusNew : planImportTexts.statusExisting}
+                    </span>
+                  </th>
+                  <AmountCell amountMinor={row.totalMinor} total />
+                  {months.map((month) => (
+                    <AmountCell key={month} amountMinor={row.category.amounts.get(month) ?? 0} />
+                  ))}
+                </tr>
+              ))}
+              <tr className="plan-group-total">
+                <th scope="row" className="plan-sticky">
+                  {budgetTexts.planSectionTotal}
+                </th>
+                <AmountCell amountMinor={group.totalMinor} total />
+                {group.monthTotals.map((total, index) => (
+                  <AmountCell key={months[index]} amountMinor={total} />
+                ))}
+              </tr>
+            </tbody>
+          ))}
         </table>
       </div>
 
       <div className="field field-checkbox">
         <input
-          id="plan-import-skip-empty"
+          id={`${id}-skip`}
           type="checkbox"
           checked={skipEmpty}
           onChange={(event) => setSkipEmpty(event.target.checked)}
         />
-        <label htmlFor="plan-import-skip-empty">{planImportTexts.skipEmpty}</label>
+        <label htmlFor={`${id}-skip`}>{planImportTexts.skipEmpty}</label>
       </div>
 
       {preview.issues.length > 0 ? (

@@ -151,3 +151,4 @@ export {
   type PlanImportIssueCode,
   type PlanSheet,
 } from './import/plan';
+export { parsePastedPlan, type PastedPlan, type PastedPlanOptions } from './import/pastedPlan';

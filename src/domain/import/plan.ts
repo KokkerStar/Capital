@@ -35,21 +35,24 @@ const TOTAL_NAMES = new Set(['total', 'razem', 'suma', 'ogółem']);
 const PLACEHOLDER_RE = /^enter\b.*\bcategory\b/i;
 const EMPTY_AMOUNT_RE = /^[-–—]?$/;
 
-const MONTH_PREFIXES: readonly (readonly string[])[] = [
-  ['jan', 'sty'],
-  ['feb', 'lut'],
-  ['mar'],
-  ['apr', 'kwi'],
+const MONTH_NAMES: readonly (readonly string[])[] = [
+  ['jan', 'january', 'sty', 'styczeń'],
+  ['feb', 'february', 'lut', 'luty'],
+  ['mar', 'march', 'marzec'],
+  ['apr', 'april', 'kwi', 'kwiecień'],
   ['may', 'maj'],
-  ['jun', 'cze'],
-  ['jul', 'lip'],
-  ['aug', 'sie'],
-  ['sep', 'wrz'],
-  ['oct', 'paź', 'paz'],
-  ['nov', 'lis'],
-  ['dec', 'gru'],
+  ['jun', 'june', 'cze', 'czerwiec'],
+  ['jul', 'july', 'lip', 'lipiec'],
+  ['aug', 'august', 'sie', 'sierpień'],
+  ['sep', 'sept', 'september', 'wrz', 'wrzesień'],
+  ['oct', 'october', 'paź', 'październik'],
+  ['nov', 'november', 'lis', 'listopad'],
+  ['dec', 'december', 'gru', 'grudzień'],
 ];
-const MONTH_NAME_RE = /^\p{L}{3,12}\.?$/u;
+/** „sty”, „Jan.”, „sty 2026”, „Jan-26”. */
+const NAMED_MONTH_RE = /^(\p{L}+)\.?(?:[\s\-/.']*(\d{4}|\d{2}))?$/u;
+/** „01.2026”, „1/2026” albo „2026-01”. */
+const NUMERIC_MONTH_RE = /^(?:(\d{1,2})[./-](\d{4})|(\d{4})[./-](\d{1,2}))$/;
 
 interface Header {
   kind: BudgetKind;
@@ -58,16 +61,47 @@ interface Header {
   yearAssumed: boolean;
 }
 
-function monthNumber(cell: RawCell): number | null {
-  if (typeof cell !== 'string' || !MONTH_NAME_RE.test(cell.trim())) {
-    return null;
-  }
-  const prefix = cell.trim().toLocaleLowerCase('pl').slice(0, 3);
-  const index = MONTH_PREFIXES.findIndex((prefixes) => prefixes.includes(prefix));
-  return index === -1 ? null : index + 1;
+function isoMonth(year: number, month: number): IsoMonth | null {
+  return month >= 1 && month <= 12
+    ? `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`
+    : null;
 }
 
-function readHeader(row: readonly RawCell[], assumedYear: number): Header | null {
+/** Miesiąc z komórki nagłówka; `hasYear: false`, gdy rok trzeba przyjąć z zewnątrz. */
+export function parseHeaderMonth(
+  cell: RawCell,
+  assumedYear: number,
+): { month: IsoMonth; hasYear: boolean } | null {
+  // Liczba w nagłówku to kolumna sumy za rok (np. 2026), nie data.
+  if (typeof cell !== 'string') {
+    return null;
+  }
+  const text = cell.trim().toLocaleLowerCase('pl');
+  const date = parseImportDate(text);
+  if (date !== null) {
+    return { month: monthOf(date), hasYear: true };
+  }
+  const numeric = NUMERIC_MONTH_RE.exec(text);
+  if (numeric) {
+    const month = isoMonth(Number(numeric[2] ?? numeric[3]), Number(numeric[1] ?? numeric[4]));
+    return month === null ? null : { month, hasYear: true };
+  }
+  const named = NAMED_MONTH_RE.exec(text);
+  const index = named ? MONTH_NAMES.findIndex((names) => names.includes(named[1]!)) : -1;
+  if (!named || index === -1) {
+    return null;
+  }
+  const yearText = named[2];
+  const year =
+    yearText === undefined ? assumedYear : Number(yearText) + (yearText.length === 2 ? 2000 : 0);
+  return { month: isoMonth(year, index + 1)!, hasYear: yearText !== undefined };
+}
+
+function readHeader(
+  row: readonly RawCell[],
+  assumedYear: number,
+  minMonths: number,
+): Header | null {
   const nameColumn = row.findIndex((cell) => parseImportKind(cell) !== null);
   if (nameColumn === -1) {
     return null;
@@ -76,23 +110,14 @@ function readHeader(row: readonly RawCell[], assumedYear: number): Header | null
   const seen = new Set<IsoMonth>();
   let yearAssumed = false;
   for (let column = nameColumn + 1; column < row.length; column += 1) {
-    const cell = row[column] ?? null;
-    // Liczba w nagłówku to kolumna sumy za rok (np. 2026), nie data.
-    const date = typeof cell === 'string' ? parseImportDate(cell) : null;
-    const number = date === null ? monthNumber(cell) : null;
-    const month =
-      date !== null
-        ? monthOf(date)
-        : number !== null
-          ? `${String(assumedYear).padStart(4, '0')}-${String(number).padStart(2, '0')}`
-          : null;
-    if (month !== null && !seen.has(month)) {
-      seen.add(month);
-      months.push({ column, month });
-      yearAssumed ||= date === null;
+    const parsed = parseHeaderMonth(row[column] ?? null, assumedYear);
+    if (parsed && !seen.has(parsed.month)) {
+      seen.add(parsed.month);
+      months.push({ column, month: parsed.month });
+      yearAssumed ||= !parsed.hasYear;
     }
   }
-  return months.length >= MIN_HEADER_MONTHS
+  return months.length >= minMonths
     ? { kind: parseImportKind(row[nameColumn]!)!, nameColumn, months, yearAssumed }
     : null;
 }
@@ -121,10 +146,15 @@ function readAmount(cell: RawCell): number | 'invalidAmount' | 'negative' {
 
 /**
  * Plan roczny z arkusza (T27, D30): sekcje zaczynają się wierszem z rodzajem (Income / Wydatki…)
- * i miesiącami, a kończą wierszem sumy. `null`, gdy arkusz nie ma takiego układu.
+ * i miesiącami, a kończą wierszem sumy. Sam rodzaj bez kwot zaczyna sekcję z tymi samymi miesiącami.
+ * `null`, gdy arkusz nie ma takiego układu.
  * Powtórzona nazwa w tej samej sekcji: kwoty się sumują.
  */
-export function parsePlanSheet(sheet: RawSheet, assumedYear: number): PlanSheet | null {
+export function parsePlanSheet(
+  sheet: RawSheet,
+  assumedYear: number,
+  minMonths = MIN_HEADER_MONTHS,
+): PlanSheet | null {
   const categories = new Map<
     string,
     { kind: BudgetKind; name: string; amounts: Map<IsoMonth, number> }
@@ -134,15 +164,25 @@ export function parsePlanSheet(sheet: RawSheet, assumedYear: number): PlanSheet 
   let yearAssumed = false;
   let found = false;
   let section: Header | null = null;
+  let lastHeader: Header | null = null;
 
   sheet.rows.forEach((row, index) => {
-    const header = readHeader(row, assumedYear);
+    const header = readHeader(row, assumedYear, minMonths);
     if (header) {
       section = header;
+      lastHeader = header;
       found = true;
       yearAssumed ||= header.yearAssumed;
       header.months.forEach(({ month }) => headerYears.add(Number(month.slice(0, 4))));
       return;
+    }
+    if (lastHeader) {
+      const { nameColumn, months }: Header = lastHeader;
+      const kind = parseImportKind(row[nameColumn] ?? null);
+      if (kind !== null && months.every(({ column }) => readAmount(row[column] ?? null) === 0)) {
+        section = { ...(lastHeader as Header), kind };
+        return;
+      }
     }
     if (!section) {
       return;
