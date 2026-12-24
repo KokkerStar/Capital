@@ -87,6 +87,7 @@ describe('BudgetDashboardSection (via App)', () => {
     await addCategory(user, 'expense', 'Wydatek C');
     await addCategory(user, 'savings', 'Oszczędność C');
     await user.click(tab(budgetTexts.tabPlan));
+    await user.click(await screen.findByRole('button', { name: budgetTexts.planModeEdit }));
     await setPlan(user, 'Wpływ A', '5000');
     await setPlan(user, 'Wydatek B', '1000');
     await setPlan(user, 'Oszczędność C', '1000');

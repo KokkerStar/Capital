@@ -2,12 +2,14 @@ import 'fake-indexeddb/auto';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { addMonths } from '../domain';
 import { App } from './App';
 import { PlanCell } from './PlanCell';
 import {
   budgetActionLabel,
   budgetTexts,
   planCellLabel,
+  planMonthTitle,
   planTitle,
   tableRegionLabel,
   texts,
@@ -76,6 +78,13 @@ describe('BudgetPlanSection (via App)', () => {
     await user.click(screen.getByRole('button', { name: budgetTexts.tabPlan }));
   }
 
+  /** Siatka roku w trybie edycji; plan otwiera się na bieżącym miesiącu w podglądzie. */
+  async function openYearEditor(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+    await openPlan(user);
+    await user.click(await screen.findByRole('button', { name: budgetTexts.planRangeYear }));
+    await user.click(screen.getByRole('button', { name: budgetTexts.planModeEdit }));
+  }
+
   async function typeCell(
     user: ReturnType<typeof userEvent.setup>,
     category: string,
@@ -99,7 +108,7 @@ describe('BudgetPlanSection (via App)', () => {
     const { user } = await renderBudget();
     await addCategory(user, 'income', 'Wpływ A');
     await addCategory(user, 'expense', 'Wydatek B');
-    await openPlan(user);
+    await openYearEditor(user);
 
     await typeCell(user, 'Wpływ A', 0, '5000');
     const income = await screen.findByRole('rowgroup', { name: 'Wpływy' });
@@ -132,7 +141,7 @@ describe('BudgetPlanSection (via App)', () => {
   it('shows one table for the year with four groups in order', async () => {
     const { user } = await renderBudget();
     await addCategory(user, 'income', 'Wpływ A');
-    await openPlan(user);
+    await openYearEditor(user);
 
     const table = await screen.findByRole('table', { name: planTitle(YEAR) });
     expect(screen.getAllByRole('table')).toHaveLength(1);
@@ -151,7 +160,7 @@ describe('BudgetPlanSection (via App)', () => {
   it('shows a decimals error and keeps totals unchanged', async () => {
     const { user } = await renderBudget();
     await addCategory(user, 'income', 'Wpływ A');
-    await openPlan(user);
+    await openYearEditor(user);
 
     const input = await typeCell(user, 'Wpływ A', 2, '12,345', '{Enter}');
 
@@ -164,7 +173,7 @@ describe('BudgetPlanSection (via App)', () => {
   it('switches years and keeps values per year', async () => {
     const { user } = await renderBudget();
     await addCategory(user, 'income', 'Wpływ A');
-    await openPlan(user);
+    await openYearEditor(user);
     await typeCell(user, 'Wpływ A', 0, '100');
     const income = await screen.findByRole('rowgroup', { name: 'Wpływy' });
     await expect.poll(() => lastCellText(income, 'Wpływ A')).toBe('100,00 zł');
@@ -177,10 +186,60 @@ describe('BudgetPlanSection (via App)', () => {
     expect(await screen.findByLabelText(planCellLabel('Wpływ A', 0, YEAR))).toHaveValue('100,00');
   });
 
+  it('opens on the current month as a preview and steps through months', async () => {
+    const { user } = await renderBudget();
+    await addCategory(user, 'income', 'Wpływ A');
+    await openPlan(user);
+
+    const now = new Date();
+    const current = `${YEAR}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const table = await screen.findByRole('table', { name: planMonthTitle(current) });
+    expect(within(table).queryByRole('textbox')).toBeNull();
+    expect(within(table).getAllByRole('columnheader', { name: /^[a-zź]{3}$/ })).toHaveLength(3);
+
+    await user.click(screen.getByRole('button', { name: budgetTexts.planModeEdit }));
+    await typeCell(user, 'Wpływ A', now.getMonth(), '100', '{Enter}');
+    const income = screen.getByRole('rowgroup', { name: 'Wpływy' });
+    await expect.poll(() => lastCellText(income, budgetTexts.planSectionTotal)).toBe('100,00 zł');
+
+    await user.click(screen.getByRole('button', { name: budgetTexts.nextMonth }));
+    const next = addMonths(current, 1);
+    await screen.findByRole('table', { name: planMonthTitle(next) });
+    expect(
+      await screen.findByLabelText(
+        planCellLabel('Wpływ A', Number(next.slice(5)) - 1, Number(next.slice(0, 4))),
+      ),
+    ).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: budgetTexts.previousMonth }));
+    expect(
+      await screen.findByLabelText(planCellLabel('Wpływ A', now.getMonth(), YEAR)),
+    ).toHaveValue('100,00');
+  });
+
+  it('keeps the whole year one tap away, without fields in the preview', async () => {
+    const { user } = await renderBudget();
+    await addCategory(user, 'income', 'Wpływ A');
+    await openYearEditor(user);
+    await typeCell(user, 'Wpływ A', 0, '100', '{Enter}');
+    const income = await screen.findByRole('rowgroup', { name: 'Wpływy' });
+    await expect.poll(() => lastCellText(income, 'Wpływ A')).toBe('100,00 zł');
+
+    await user.click(screen.getByRole('button', { name: budgetTexts.planModeView }));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    const cells = rowCells(screen.getByRole('rowgroup', { name: 'Wpływy' }), 'Wpływ A');
+    expect(cells).toHaveLength(13);
+    expect(norm(cells[0]!.textContent)).toBe('100,00 zł');
+
+    await user.click(screen.getByRole('button', { name: budgetTexts.planRangeMonth }));
+    expect(
+      rowCells(await screen.findByRole('rowgroup', { name: 'Wpływy' }), 'Wpływ A'),
+    ).toHaveLength(1);
+  });
+
   it('shows an archived category with an entry as read-only', async () => {
     const { user } = await renderBudget();
     await addCategory(user, 'expense', 'Wydatek B');
-    await openPlan(user);
+    await openYearEditor(user);
     await typeCell(user, 'Wydatek B', 4, '50');
     const expense = await screen.findByRole('rowgroup', { name: 'Wydatki' });
     await expect.poll(() => lastCellText(expense, 'Wydatek B')).toBe('50,00 zł');
@@ -190,7 +249,7 @@ describe('BudgetPlanSection (via App)', () => {
       await screen.findByRole('button', { name: budgetActionLabel('archive', 'Wydatek B') }),
     );
     await screen.findByText(`${budgetTexts.archivedTitle} (1)`);
-    await openPlan(user);
+    await openYearEditor(user);
 
     const archivedInput = await screen.findByLabelText(planCellLabel('Wydatek B', 4, YEAR));
     expect(archivedInput).toHaveAttribute('readonly');

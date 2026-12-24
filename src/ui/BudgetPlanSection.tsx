@@ -1,9 +1,23 @@
 import { useId, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import { useBudgetCategories, useCapitalService, usePlanEntries, useToday } from '../app';
-import { BASE_CURRENCY, formatMoney, monthOf, type IsoMonth, type PlanTotals } from '../domain';
+import {
+  addMonths,
+  BASE_CURRENCY,
+  formatMoney,
+  monthOf,
+  type IsoMonth,
+  type PlanTotals,
+} from '../domain';
 import { buildPlanGrid, type PlanGrid, type PlanGridSection } from './budgetPlanData';
 import { PlanCell } from './PlanCell';
-import { budgetTexts, planCellLabel, planTitle, tableRegionLabel } from './texts';
+import {
+  budgetTexts,
+  monthLabel,
+  planCellLabel,
+  planMonthTitle,
+  planTitle,
+  tableRegionLabel,
+} from './texts';
 
 function money(amountMinor: number): string {
   return formatMoney(amountMinor, BASE_CURRENCY);
@@ -13,15 +27,36 @@ function amountClass(amountMinor: number): string {
   return amountMinor < 0 ? 'plan-amount amount-negative' : 'plan-amount';
 }
 
-function TotalsCells({ totals }: { totals: PlanTotals }): JSX.Element {
+type PlanRange = 'month' | 'year';
+
+/** Które kolumny pokazać: jeden miesiąc albo cały rok z sumą. */
+interface PlanColumns {
+  monthIndexes: readonly number[];
+  withTotal: boolean;
+}
+
+const YEAR_COLUMNS: PlanColumns = {
+  monthIndexes: budgetTexts.monthShort.map((_, index) => index),
+  withTotal: true,
+};
+
+function TotalsCells({
+  totals,
+  columns,
+}: {
+  totals: PlanTotals;
+  columns: PlanColumns;
+}): JSX.Element {
   return (
     <>
-      {totals.months.map((amount, index) => (
-        <td key={index} className={amountClass(amount)}>
-          {money(amount)}
+      {columns.monthIndexes.map((index) => (
+        <td key={index} className={amountClass(totals.months[index]!)}>
+          {money(totals.months[index]!)}
         </td>
       ))}
-      <td className={`${amountClass(totals.total)} plan-total`}>{money(totals.total)}</td>
+      {columns.withTotal ? (
+        <td className={`${amountClass(totals.total)} plan-total`}>{money(totals.total)}</td>
+      ) : null}
     </>
   );
 }
@@ -30,13 +65,22 @@ function SectionRows({
   section,
   year,
   months,
+  columns,
+  editing,
 }: {
   section: PlanGridSection;
   year: number;
   months: IsoMonth[];
+  columns: PlanColumns;
+  editing: boolean;
 }): JSX.Element {
   const service = useCapitalService();
   const headingId = useId();
+
+  // W widoku miesiąca kategoria z archiwum liczy się tylko, gdy ma w nim wpis.
+  const rows = section.rows.filter(
+    (row) => !row.readOnly || columns.monthIndexes.some((index) => row.months[index] !== 0),
+  );
 
   return (
     <tbody aria-labelledby={headingId}>
@@ -44,44 +88,56 @@ function SectionRows({
         <th id={headingId} scope="rowgroup" className="plan-sticky">
           {budgetTexts.kindTitles[section.kind]}
         </th>
-        {budgetTexts.monthShort.map((m, index) => (
-          <th key={m} scope="col" data-month={months[index]}>
-            {m}
+        {columns.monthIndexes.map((index) => (
+          <th key={index} scope="col" data-month={months[index]}>
+            {budgetTexts.monthShort[index]}
           </th>
         ))}
-        <th scope="col">{budgetTexts.planTotalHeader}</th>
+        {columns.withTotal ? <th scope="col">{budgetTexts.planTotalHeader}</th> : null}
       </tr>
-      {section.rows.length === 0 ? (
+      {rows.length === 0 ? (
         <tr>
-          <td colSpan={14}>
+          <td colSpan={1 + columns.monthIndexes.length + (columns.withTotal ? 1 : 0)}>
             <span className="empty-hint table-pinned">{budgetTexts.emptyKind}</span>
           </td>
         </tr>
       ) : (
-        section.rows.map((row) => (
+        rows.map((row) => (
           <tr key={row.category.id} className={row.readOnly ? 'plan-row-archived' : undefined}>
             <th scope="row" className="plan-sticky">
               {row.category.name}
               {row.readOnly ? ` ${budgetTexts.planArchivedSuffix}` : ''}
             </th>
-            {row.months.map((amount, index) => (
-              <td key={months[index]}>
-                <PlanCell
-                  label={planCellLabel(row.category.name, index, year)}
-                  amountMinor={amount}
-                  readOnly={row.readOnly}
-                  onSave={async (value) => {
-                    const result = await service.setPlanAmount(
-                      row.category.id,
-                      months[index]!,
-                      value,
-                    );
-                    return result.ok;
-                  }}
-                />
-              </td>
-            ))}
-            <td className={`${amountClass(row.total)} plan-total`}>{money(row.total)}</td>
+            {columns.monthIndexes.map((index) => {
+              const amount = row.months[index]!;
+              return editing ? (
+                <td key={months[index]}>
+                  <PlanCell
+                    label={planCellLabel(row.category.name, index, year)}
+                    amountMinor={amount}
+                    readOnly={row.readOnly}
+                    onSave={async (value) => {
+                      const result = await service.setPlanAmount(
+                        row.category.id,
+                        months[index]!,
+                        value,
+                      );
+                      return result.ok;
+                    }}
+                  />
+                </td>
+              ) : (
+                <td
+                  key={months[index]}
+                  className={amount === 0 ? 'plan-amount plan-amount-zero' : 'plan-amount'}
+                >
+                  {money(amount)}
+                </td>
+              );
+            })}
+            {columns.withTotal ? (
+              <td className={`${amountClass(row.total)} plan-total`}>{money(row.total)}</td>
+            ) : null}
           </tr>
         ))
       )}
@@ -89,30 +145,38 @@ function SectionRows({
         <th scope="row" className="plan-sticky">
           {budgetTexts.planSectionTotal}
         </th>
-        <TotalsCells totals={section.totals} />
+        <TotalsCells totals={section.totals} columns={columns} />
       </tr>
     </tbody>
   );
 }
 
-/** Jedna tabela na rok, żeby miesiące wszystkich grup były w jednej osi (D27). */
+/** Jedna tabela dla wszystkich grup, żeby kwoty były w jednej osi (D27, D29). */
 function PlanTable({
   grid,
-  currentMonth,
+  range,
+  month,
+  editing,
 }: {
   grid: PlanGrid;
-  currentMonth: IsoMonth;
+  range: PlanRange;
+  month: IsoMonth;
+  editing: boolean;
 }): JSX.Element {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const allocatedId = useId();
-  const title = planTitle(grid.year);
+  const title = range === 'year' ? planTitle(grid.year) : planMonthTitle(month);
+  const columns: PlanColumns =
+    range === 'year'
+      ? YEAR_COLUMNS
+      : { monthIndexes: [grid.months.indexOf(month)], withTotal: false };
 
-  // Tylko przy wejściu: komponent ma `key` z rokiem, a zapis komórki nie rusza przewijania.
+  // Tylko przy wejściu: komponent ma `key` z zakresem, a zapis komórki nie rusza przewijania.
   useLayoutEffect(() => {
     const wrapper = wrapperRef.current;
-    const column = wrapper?.querySelector(`[data-month="${currentMonth}"]`);
+    const column = wrapper?.querySelector(`[data-month="${month}"]`);
     const names = wrapper?.querySelector('.plan-sticky');
-    if (wrapper && column && names) {
+    if (range === 'year' && wrapper && column && names) {
       wrapper.scrollLeft +=
         column.getBoundingClientRect().left - names.getBoundingClientRect().right;
     }
@@ -122,7 +186,7 @@ function PlanTable({
   return (
     <div
       ref={wrapperRef}
-      className="plan-table-wrapper"
+      className={`plan-table-wrapper${range === 'month' ? ' plan-month' : ''}`}
       role="region"
       aria-label={tableRegionLabel(title)}
       tabIndex={0}
@@ -130,14 +194,21 @@ function PlanTable({
       <table className="plan-table">
         <caption className="sr-only">{title}</caption>
         {grid.sections.map((section) => (
-          <SectionRows key={section.kind} section={section} year={grid.year} months={grid.months} />
+          <SectionRows
+            key={section.kind}
+            section={section}
+            year={grid.year}
+            months={grid.months}
+            columns={columns}
+            editing={editing}
+          />
         ))}
         <tbody aria-labelledby={allocatedId}>
           <tr className="plan-group-total plan-allocated">
             <th id={allocatedId} scope="row" className="plan-sticky">
               {budgetTexts.planToBeAllocated}
             </th>
-            <TotalsCells totals={grid.toBeAllocated} />
+            <TotalsCells totals={grid.toBeAllocated} columns={columns} />
           </tr>
         </tbody>
       </table>
@@ -145,40 +216,101 @@ function PlanTable({
   );
 }
 
+function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}): JSX.Element {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          className="segmented-btn"
+          aria-pressed={option.value === value}
+          onClick={() => onChange(option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const RANGE_OPTIONS = [
+  { value: 'month', label: budgetTexts.planRangeMonth },
+  { value: 'year', label: budgetTexts.planRangeYear },
+] as const;
+
+const MODE_OPTIONS = [
+  { value: 'view', label: budgetTexts.planModeView },
+  { value: 'edit', label: budgetTexts.planModeEdit },
+] as const;
+
 export function BudgetPlanSection(): JSX.Element {
   const today = useToday();
-  const [year, setYear] = useState(() => Number(today.slice(0, 4)));
+  const [range, setRange] = useState<PlanRange>('month');
+  const [mode, setMode] = useState<'view' | 'edit'>('view');
+  // Jeden stan dla obu zakresów: rok przesuwa się o 12 miesięcy.
+  const [month, setMonth] = useState<IsoMonth>(() => monthOf(today));
+  const year = Number(month.slice(0, 4));
   const categories = useBudgetCategories({ includeArchived: true });
   const entries = usePlanEntries(year);
 
-  const yearBar = (
-    <div className="plan-year-bar">
-      <button
-        type="button"
-        className="btn btn-secondary"
-        aria-label={budgetTexts.previousYear}
-        onClick={() => setYear((y) => y - 1)}
-      >
-        ‹
-      </button>
-      <span className="plan-year" aria-live="polite" aria-label={budgetTexts.planYearLabel}>
-        {year}
-      </span>
-      <button
-        type="button"
-        className="btn btn-secondary"
-        aria-label={budgetTexts.nextYear}
-        onClick={() => setYear((y) => y + 1)}
-      >
-        ›
-      </button>
+  const step = range === 'year' ? 12 : 1;
+  const toolbar = (
+    <div className="plan-toolbar">
+      <Segmented
+        label={budgetTexts.planRangeLabel}
+        options={RANGE_OPTIONS}
+        value={range}
+        onChange={setRange}
+      />
+      <Segmented
+        label={budgetTexts.planModeLabel}
+        options={MODE_OPTIONS}
+        value={mode}
+        onChange={setMode}
+      />
+      <div className="plan-year-bar">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          aria-label={range === 'year' ? budgetTexts.previousYear : budgetTexts.previousMonth}
+          onClick={() => setMonth((m) => addMonths(m, -step))}
+        >
+          ‹
+        </button>
+        <span
+          className="plan-year"
+          aria-live="polite"
+          aria-label={range === 'year' ? budgetTexts.planYearLabel : budgetTexts.planMonthLabel}
+        >
+          {range === 'year' ? year : monthLabel(month)}
+        </span>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          aria-label={range === 'year' ? budgetTexts.nextYear : budgetTexts.nextMonth}
+          onClick={() => setMonth((m) => addMonths(m, step))}
+        >
+          ›
+        </button>
+      </div>
     </div>
   );
 
   if (categories === undefined || entries === undefined) {
     return (
       <div className="budget-plan">
-        {yearBar}
+        {toolbar}
         <p className="status-message" role="status">
           {budgetTexts.loading}
         </p>
@@ -194,12 +326,16 @@ export function BudgetPlanSection(): JSX.Element {
     );
   }
 
-  const grid = buildPlanGrid(categories, entries, year);
-
   return (
     <div className="budget-plan">
-      {yearBar}
-      <PlanTable key={grid.year} grid={grid} currentMonth={monthOf(today)} />
+      {toolbar}
+      <PlanTable
+        key={range === 'year' ? year : range}
+        grid={buildPlanGrid(categories, entries, year)}
+        range={range}
+        month={month}
+        editing={mode === 'edit'}
+      />
     </div>
   );
 }

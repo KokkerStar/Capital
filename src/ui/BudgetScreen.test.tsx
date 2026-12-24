@@ -313,7 +313,8 @@ describe('BudgetScreen (via App)', () => {
 
     async function setPlan(user: ReturnType<typeof userEvent.setup>, name: string) {
       await user.click(screen.getByRole('button', { name: budgetTexts.tabPlan }));
-      const cell = planCellLabel(name, 0, new Date().getFullYear());
+      await user.click(await screen.findByRole('button', { name: budgetTexts.planModeEdit }));
+      const cell = planCellLabel(name, new Date().getMonth(), new Date().getFullYear());
       await user.type(await screen.findByLabelText(cell), '100{Enter}');
       await screen.findAllByText(/^100,00/);
       await user.click(screen.getByRole('button', { name: budgetTexts.tabCategories }));
