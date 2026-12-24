@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed` · czeka na akceptację Człowieka (razem z D23)
+`approved` · zaakceptowane przez Człowieka 2026-12-24 (razem z D23) · plan: [`T20-import-commit.plan.md`](T20-import-commit.plan.md)
 
 ## Cel
 
