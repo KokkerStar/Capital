@@ -326,6 +326,11 @@ body {
   border-radius: var(--radius-sm);
 }
 
+.field input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
 .field input[type='color'] {
   width: 2.75rem;
   height: 2.25rem;

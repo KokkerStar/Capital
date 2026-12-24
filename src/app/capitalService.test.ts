@@ -333,6 +333,63 @@ describe('capitalService', () => {
     });
   });
 
+  describe('holding with first valuation (T39)', () => {
+    async function firstClassId(): Promise<string> {
+      return (await service.listAssetClasses())[0]!.id;
+    }
+
+    it.each([125_050, 0, -30_000])('saves %i as a valuation dated today', async (amountMinor) => {
+      const result = await service.createHolding({
+        assetClassId: await firstClassId(),
+        name: 'Lokata',
+        initialAmountMinor: amountMinor,
+      });
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.value).not.toHaveProperty('initialAmountMinor');
+      expect(await listHoldings(db)).toEqual([result.value]);
+      const valuations = await listValuations(db);
+      expect(valuations).toHaveLength(1);
+      expect(valuations[0]).toMatchObject({
+        holdingId: result.value.id,
+        date: '2026-12-19',
+        amountMinor,
+        currency: 'PLN',
+        createdAt: result.value.createdAt,
+      });
+      expect(valuations[0]!.id).not.toBe(result.value.id);
+    });
+
+    it('creates no valuation without an amount', async () => {
+      const result = await service.createHolding({
+        assetClassId: await firstClassId(),
+        name: 'Lokata',
+      });
+
+      expect(result.ok).toBe(true);
+      expect(await listValuations(db)).toEqual([]);
+    });
+
+    it('reports name and amount issues together and writes nothing', async () => {
+      const result = await service.createHolding({
+        assetClassId: await firstClassId(),
+        name: ' ',
+        initialAmountMinor: 1.5,
+      });
+
+      expect(result).toEqual({
+        ok: false,
+        error: [
+          { field: 'name', code: 'required' },
+          { field: 'amountMinor', code: 'invalidAmount' },
+        ],
+      });
+      expect(await listHoldings(db, { includeArchived: true })).toEqual([]);
+      expect(await listValuations(db)).toEqual([]);
+    });
+  });
+
   describe('valuations', () => {
     async function createActiveHolding(name = 'Konto'): Promise<{
       assetClassId: string;

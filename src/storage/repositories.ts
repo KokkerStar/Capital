@@ -95,6 +95,30 @@ export async function putHolding(db: CapitalDatabase, record: Holding): Promise<
   await db.put('holdings', record);
 }
 
+/** Nowa pozycja z pierwszą wyceną (T39) w jednej transakcji: całość albo nic. */
+export async function putHoldingWithValuation(
+  db: CapitalDatabase,
+  holding: Holding,
+  valuation: Valuation,
+): Promise<void> {
+  assertNonEmptyId(holding);
+  assertNonEmptyId(valuation);
+  const tx = db.transaction(['holdings', 'valuations'], 'readwrite');
+  try {
+    await tx.objectStore('holdings').put(holding);
+    await tx.objectStore('valuations').put(valuation);
+    await tx.done;
+  } catch (error) {
+    void tx.done.catch(() => undefined);
+    try {
+      tx.abort();
+    } catch {
+      // Transakcja mogła już zostać przerwana przez IndexedDB.
+    }
+    throw error;
+  }
+}
+
 export async function listValuations(
   db: CapitalDatabase,
   opts?: { holdingId?: string },

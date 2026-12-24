@@ -7,9 +7,16 @@ import {
   type JSX,
   type KeyboardEvent,
 } from 'react';
-import type { Holding, ValidationCode, ValidationIssue } from '../domain';
+import { parseAmountInput, type Holding, type ValidationIssue } from '../domain';
 import type { CommandResult } from '../app';
-import { texts, validationMessage } from './texts';
+import { amountErrorMessage, texts, validationMessage } from './texts';
+
+export interface HoldingFormValues {
+  name: string;
+  note?: string;
+  /** Tylko z `withValue` i tylko, gdy pole nie jest puste. */
+  initialAmountMinor?: number;
+}
 
 interface HoldingFormProps {
   initialName?: string;
@@ -18,19 +25,23 @@ interface HoldingFormProps {
   legend?: string;
   autoFocusName?: boolean;
   resetOnSuccess?: boolean;
-  onSubmit: (input: { name: string; note?: string }) => Promise<CommandResult<Holding>>;
+  /** Nieobowiązkowe pole „Wartość” (D41); tylko przy dodawaniu pozycji. */
+  withValue?: boolean;
+  onSubmit: (input: HoldingFormValues) => Promise<CommandResult<Holding>>;
   onCancel?: () => void;
 }
 
-type FieldErrors = Partial<Record<'name' | 'note', ValidationCode>>;
+type FieldErrors = Partial<Record<'name' | 'value' | 'note', string>>;
 
 function toFieldErrors(issues: ValidationIssue[]): FieldErrors {
   const result: FieldErrors = {};
   for (const issue of issues) {
     if (issue.field === 'name' && !result.name) {
-      result.name = issue.code;
+      result.name = validationMessage(issue.code);
+    } else if (issue.field === 'amountMinor' && !result.value) {
+      result.value = validationMessage(issue.code);
     } else if (issue.field === 'note' && !result.note) {
-      result.note = issue.code;
+      result.note = validationMessage(issue.code);
     }
   }
   return result;
@@ -43,19 +54,24 @@ export function HoldingForm({
   legend,
   autoFocusName = false,
   resetOnSuccess = false,
+  withValue = false,
   onSubmit,
   onCancel,
 }: HoldingFormProps): JSX.Element {
   const [name, setName] = useState(initialName);
+  const [value, setValue] = useState('');
   const [note, setNote] = useState(initialNote);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
   const nameId = useId();
+  const valueId = useId();
   const noteId = useId();
   const nameErrorId = useId();
+  const valueErrorId = useId();
   const noteErrorId = useId();
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const valueInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (autoFocusName) {
@@ -68,20 +84,37 @@ export function HoldingForm({
     if (submitting) {
       return;
     }
+    const input: HoldingFormValues = { name, note };
+    if (withValue && value.trim() !== '') {
+      const parsed = parseAmountInput(value);
+      if (!parsed.ok) {
+        const nextErrors: FieldErrors = { value: amountErrorMessage(parsed.error) };
+        if (name.trim() === '') {
+          nextErrors.name = validationMessage('required');
+        }
+        setErrors(nextErrors);
+        (nextErrors.name ? nameInputRef : valueInputRef).current?.focus();
+        return;
+      }
+      input.initialAmountMinor = parsed.value;
+    }
     setSubmitting(true);
     try {
-      const result = await onSubmit({ name, note });
+      const result = await onSubmit(input);
       if (!result.ok) {
         const nextErrors = toFieldErrors(result.error);
         setErrors(nextErrors);
         if (nextErrors.name) {
           nameInputRef.current?.focus();
+        } else if (nextErrors.value) {
+          valueInputRef.current?.focus();
         }
         return;
       }
       setErrors({});
       if (resetOnSuccess) {
         setName('');
+        setValue('');
         setNote('');
         nameInputRef.current?.focus();
       }
@@ -117,10 +150,37 @@ export function HoldingForm({
         />
         {errors.name ? (
           <p id={nameErrorId} className="field-error">
-            {validationMessage(errors.name)}
+            {errors.name}
           </p>
         ) : null}
       </div>
+
+      {withValue ? (
+        <div className="field field-amount">
+          <label htmlFor={valueId}>{texts.holdingValueLabel}</label>
+          <input
+            ref={valueInputRef}
+            id={valueId}
+            type="text"
+            inputMode="decimal"
+            placeholder={texts.holdingValuePlaceholder}
+            value={value}
+            onChange={(event) => {
+              setValue(event.target.value);
+              if (errors.value) {
+                setErrors((prev) => ({ ...prev, value: undefined }));
+              }
+            }}
+            aria-invalid={errors.value ? 'true' : undefined}
+            aria-describedby={errors.value ? valueErrorId : undefined}
+          />
+          {errors.value ? (
+            <p id={valueErrorId} className="field-error">
+              {errors.value}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="field field-grow">
         <label htmlFor={noteId}>{texts.holdingNoteLabel}</label>
@@ -139,7 +199,7 @@ export function HoldingForm({
         />
         {errors.note ? (
           <p id={noteErrorId} className="field-error">
-            {validationMessage(errors.note)}
+            {errors.note}
           </p>
         ) : null}
       </div>
