@@ -22,6 +22,7 @@ import {
   listBudgetCategories,
   listPlanEntries,
   listTransactions,
+  putBudgetCategories,
   putBudgetCategory,
   putPlanEntry,
   putTransaction,
@@ -464,5 +465,21 @@ describe('storage/repositories — budget', () => {
     await expect(putBudgetCategory(db, makeCategory({ id: ' ' }))).rejects.toThrow(TypeError);
     await expect(putPlanEntry(db, makePlanEntry({ id: '' }))).rejects.toThrow(TypeError);
     await expect(putTransaction(db, makeTransaction({ id: '' }))).rejects.toThrow(TypeError);
+  });
+
+  it('putBudgetCategories saves all records; an empty id rejects before anything is saved', async () => {
+    await putBudgetCategories(db, [
+      makeCategory({ id: 'c1', order: 1 }),
+      makeCategory({ id: 'c2', name: 'Wydatek B', order: 0 }),
+    ]);
+    expect((await listBudgetCategories(db)).map((c) => c.id)).toEqual(['c2', 'c1']);
+
+    await expect(
+      putBudgetCategories(db, [
+        makeCategory({ id: 'c3', name: 'Wydatek C' }),
+        makeCategory({ id: '' }),
+      ]),
+    ).rejects.toThrow(TypeError);
+    expect(await getBudgetCategory(db, 'c3')).toBeUndefined();
   });
 });

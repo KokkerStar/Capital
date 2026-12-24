@@ -18,6 +18,7 @@ export {
   listBudgetCategories,
   listPlanEntries,
   listTransactions,
+  putBudgetCategories,
   putBudgetCategory,
   putPlanEntry,
   putTransaction,
