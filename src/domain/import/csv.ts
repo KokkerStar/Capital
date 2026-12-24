@@ -1,0 +1,81 @@
+import type { RawCell } from './types';
+
+/** Separator z pierwszego wiersza poza cudzysłowami: więcej `;` niż `,` → `;`. */
+function detectSeparator(text: string): ';' | ',' {
+  let semicolons = 0;
+  let commas = 0;
+  let quoted = false;
+  for (const ch of text) {
+    if (ch === '"') {
+      quoted = !quoted;
+    } else if (!quoted && (ch === '\n' || ch === '\r')) {
+      break;
+    } else if (!quoted && ch === ';') {
+      semicolons++;
+    } else if (!quoted && ch === ',') {
+      commas++;
+    }
+  }
+  return semicolons > commas ? ';' : ',';
+}
+
+/**
+ * CSV (podzbiór RFC 4180): pola w cudzysłowie, `""` jako cudzysłów, CRLF/LF, BOM pomijany.
+ * Każda komórka to tekst albo null (puste pole); liczby i daty interpretuje T19.
+ */
+export function parseCsv(input: string): RawCell[][] {
+  const text = input.startsWith('\uFEFF') ? input.slice(1) : input;
+  if (text.trim() === '') {
+    return [];
+  }
+  const separator = detectSeparator(text);
+  const rows: RawCell[][] = [];
+  let row: RawCell[] = [];
+  let field = '';
+  let quoted = false;
+  let fieldWasQuoted = false;
+
+  const endField = () => {
+    row.push(field === '' && !fieldWasQuoted ? null : field);
+    field = '';
+    fieldWasQuoted = false;
+  };
+  const endRow = () => {
+    endField();
+    rows.push(row);
+    row = [];
+  };
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (quoted) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          quoted = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"' && field === '') {
+      quoted = true;
+      fieldWasQuoted = true;
+    } else if (ch === separator) {
+      endField();
+    } else if (ch === '\r' || ch === '\n') {
+      if (ch === '\r' && text[i + 1] === '\n') {
+        i++;
+      }
+      endRow();
+    } else {
+      field += ch;
+    }
+  }
+  if (field !== '' || fieldWasQuoted || row.length > 0) {
+    endRow();
+  }
+
+  return rows.filter((r) => r.some((cell) => cell !== null && cell !== ''));
+}

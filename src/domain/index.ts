@@ -121,3 +121,4 @@ export {
   type RawWorkbook,
 } from './import/types';
 export { importSourceOf, trimRows } from './import/rows';
+export { parseCsv } from './import/csv';
