@@ -75,6 +75,7 @@ import {
   putBudgetCategories,
   putBudgetCategory,
   putHolding,
+  putHoldingWithValuation,
   putPlanEntry,
   putTransaction,
   putSettings,
@@ -101,6 +102,9 @@ export interface AppDeps {
 }
 
 export type ValuationDraft = { date: IsoDate; amountMinor: number };
+
+/** `initialAmountMinor` = pierwsza wycena z dzisiejszą datą, zapisana razem z pozycją (D41). */
+export type NewHoldingDraft = Omit<HoldingInput, 'currency'> & { initialAmountMinor?: number };
 
 export type CommandResult<T> = Result<T, ValidationIssue[]>;
 export type BudgetCommandResult<T> = Result<T, BudgetValidationIssue[]>;
@@ -157,7 +161,7 @@ export interface CapitalService {
   setAssetClassArchived(id: string, archived: boolean): Promise<AssetClass>;
 
   listHoldings(opts?: { assetClassId?: string; includeArchived?: boolean }): Promise<Holding[]>;
-  createHolding(input: Omit<HoldingInput, 'currency'>): Promise<CommandResult<Holding>>;
+  createHolding(input: NewHoldingDraft): Promise<CommandResult<Holding>>;
   updateHolding(id: string, input: Omit<HoldingInput, 'currency'>): Promise<CommandResult<Holding>>;
   setHoldingArchived(id: string, archived: boolean): Promise<Holding>;
 
@@ -412,10 +416,22 @@ export function createCapitalService(db: CapitalDatabase, deps?: Partial<AppDeps
       return listHoldings(db, opts);
     },
 
-    async createHolding(input) {
+    async createHolding({ initialAmountMinor, ...input }) {
       const validation = await validateHoldingWithActiveClass(db, input);
+      const firstValuation =
+        initialAmountMinor === undefined
+          ? undefined
+          : validateValuationDraft(
+              { date: resolvedDeps.today(), amountMinor: initialAmountMinor },
+              BASE_CURRENCY,
+              resolvedDeps.today,
+            );
+      const valuationIssues = firstValuation && !firstValuation.ok ? firstValuation.error : [];
       if (!validation.ok) {
-        return validation;
+        return err([...validation.error, ...valuationIssues]);
+      }
+      if (valuationIssues.length > 0) {
+        return err(valuationIssues);
       }
 
       const existing = await listHoldings(db, {
@@ -436,7 +452,19 @@ export function createCapitalService(db: CapitalDatabase, deps?: Partial<AppDeps
       if (validation.value.note !== undefined) {
         record.note = validation.value.note;
       }
-      await putHolding(db, record);
+      if (firstValuation?.ok) {
+        await putHoldingWithValuation(db, record, {
+          id: resolvedDeps.newId(),
+          holdingId: record.id,
+          date: firstValuation.value.date,
+          amountMinor: firstValuation.value.amountMinor,
+          currency: firstValuation.value.currency,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        });
+      } else {
+        await putHolding(db, record);
+      }
       return ok(record);
     },
 

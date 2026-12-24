@@ -30,6 +30,7 @@ export {
   listValuations,
   putAssetClass,
   putHolding,
+  putHoldingWithValuation,
   putSettings,
   putValuation,
 } from './repositories';
